@@ -1,0 +1,92 @@
+"""Unit tests for stickman frame rendering, audio synthesis, scheduling, and YouTube metadata."""
+
+from __future__ import annotations
+
+import json
+import sys
+import wave
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from run_daily import compute_schedule_slots_utc, select_stories
+from stickman_engine import HEIGHT, SceneSpec, WIDTH, build_background_cache, render_scene_frame, synthesize_ambient_wav
+from stories_bank import BUILTIN_STORIES, load_stories_from_json
+from youtube_uploader import build_video_metadata
+
+
+def test_render_all_actions_and_props():
+    actions = ["walk", "run", "dig", "carry", "climb", "sharpen", "think", "breakthrough", "celebrate"]
+    props = ["rock_wall", "diamonds", "stairs", "mountain", "boulder", "shadow_self", "axe_tree", "seed_concrete", "hourglass", "summit"]
+    bg = build_background_cache("dark_gold")
+    assert bg.size == (WIDTH, HEIGHT)
+
+    for idx, action in enumerate(actions):
+        prop = props[idx % len(props)]
+        sc = SceneSpec(
+            narration="Keep pushing through the silent middle until the wall breaks.",
+            action=action,
+            prop=prop,
+            theme="dark_gold",
+            second_character=(prop == "shadow_self"),
+        )
+        frame = render_scene_frame(bg, sc, hook="Never give up", scene_t=1.5, scene_duration=4.0)
+        assert frame.size == (WIDTH, HEIGHT)
+        assert frame.mode == "RGB"
+        assert frame.getextrema() != ((0, 0), (0, 0), (0, 0))
+
+
+def test_synthesize_ambient_wav(tmp_path: Path):
+    wav_path = tmp_path / "ambient.wav"
+    synthesize_ambient_wav(wav_path, duration_sec=2.0)
+    assert wav_path.exists()
+    with wave.open(str(wav_path), "rb") as wf:
+        assert wf.getnchannels() == 1
+        assert wf.getframerate() == 24000
+        assert wf.getnframes() == 48000
+
+
+def test_story_selection_and_json_roundtrip(tmp_path: Path):
+    sample = [
+        {
+            "id": "custom-story-1",
+            "title": "Test Story #Shorts",
+            "hook": "Watch this",
+            "description": "A short motivational parable.",
+            "tags": ["motivation", "shorts"],
+            "scenes": [
+                {"narration": "First scene text.", "action": "walk", "prop": "mountain", "theme": "storm_blue"},
+                {"narration": "Second scene text.", "action": "celebrate", "prop": "summit", "theme": "dark_gold"},
+            ],
+        }
+    ]
+    json_path = tmp_path / "stories.json"
+    json_path.write_text(json.dumps(sample), encoding="utf-8")
+    loaded = load_stories_from_json(json_path)
+    assert len(loaded) == 1
+    assert loaded[0].id == "custom-story-1"
+    assert len(loaded[0].scenes) == 2
+
+    picked = select_stories(BUILTIN_STORIES, used_ids={BUILTIN_STORIES[0].id}, count=3)
+    assert len(picked) == 3
+    assert BUILTIN_STORIES[0].id not in [s.id for s in picked]
+
+
+def test_schedule_slots_and_youtube_metadata():
+    now_utc = datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc)  # 06:30 IST
+    slots = compute_schedule_slots_utc(3, now_utc=now_utc)
+    assert len(slots) == 3
+    assert slots == sorted(slots)
+
+    meta_sched = build_video_metadata(
+        title="He Quit Too Early",
+        description="Stay consistent.",
+        tags=["motivation"],
+        privacy_status="public",
+        publish_at_iso=slots[0],
+    )
+    assert meta_sched["status"]["privacyStatus"] == "private"
+    assert meta_sched["status"]["publishAt"] == slots[0]
+    assert "#Shorts" in meta_sched["snippet"]["description"]
+    assert meta_sched["status"]["selfDeclaredMadeForKids"] is False
