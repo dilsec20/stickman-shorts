@@ -154,7 +154,7 @@ def load_stories_from_json(path: Path) -> list[StorySpec]:
                 description=item.get("description", item["title"]),
                 tags=list(item.get("tags", ["motivation", "stickman", "shorts"])),
                 scenes=scenes,
-                voice=item.get("voice", "en-US-AndrewMultilingualNeural"),
+                voice=item.get("voice", "en-US-AndrewNeural"),
                 voice_rate=item.get("voice_rate", "+6%"),
             )
         )

@@ -90,3 +90,88 @@ def test_schedule_slots_and_youtube_metadata():
     assert meta_sched["status"]["publishAt"] == slots[0]
     assert "#Shorts" in meta_sched["snippet"]["description"]
     assert meta_sched["status"]["selfDeclaredMadeForKids"] is False
+
+
+def test_analytics_report_assembly(monkeypatch):
+    import analytics_feedback as af
+
+    class FakeResp:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+            self.text = json.dumps(payload)
+
+        def json(self):
+            return self._payload
+
+    def fake_get(url, headers=None, params=None, timeout=25):
+        if url.endswith("/channels"):
+            return FakeResp(
+                200,
+                {
+                    "items": [
+                        {
+                            "id": "UC_TEST",
+                            "snippet": {"title": "Stickman Mind", "customUrl": "@stickmanmind"},
+                            "statistics": {"subscriberCount": "100", "viewCount": "5000"},
+                            "contentDetails": {"relatedPlaylists": {"uploads": "UU_TEST"}},
+                        }
+                    ]
+                },
+            )
+        if url.endswith("/playlistItems"):
+            return FakeResp(200, {"items": [{"contentDetails": {"videoId": "vid1"}}]})
+        if url.endswith("/videos"):
+            return FakeResp(
+                200,
+                {
+                    "items": [
+                        {
+                            "id": "vid1",
+                            "snippet": {"title": "Test Short", "publishedAt": "2026-12-27T02:00:00Z"},
+                            "status": {"privacyStatus": "public"},
+                            "contentDetails": {"duration": "PT28S"},
+                            "statistics": {"viewCount": "1200", "likeCount": "95", "commentCount": "2"},
+                        }
+                    ]
+                },
+            )
+        if "youtubeanalytics.googleapis.com" in url:
+            return FakeResp(
+                200,
+                {
+                    "columnHeaders": [{"name": "video"}, {"name": "views"}, {"name": "averageViewPercentage"}],
+                    "rows": [["vid1", 1200, 94.5]],
+                },
+            )
+        if url.endswith("/commentThreads"):
+            return FakeResp(
+                200,
+                {
+                    "items": [
+                        {
+                            "snippet": {
+                                "totalReplyCount": 0,
+                                "topLevelComment": {
+                                    "id": "c1",
+                                    "snippet": {
+                                        "videoId": "vid1",
+                                        "authorDisplayName": "Viewer1",
+                                        "textDisplay": "Great message!",
+                                        "likeCount": 3,
+                                        "publishedAt": "2026-12-27T03:00:00Z",
+                                    },
+                                },
+                            }
+                        }
+                    ]
+                },
+            )
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(af.requests, "get", fake_get)
+    report = af.build_channel_report("fake_token")
+    assert report["channel"]["title"] == "Stickman Mind"
+    assert report["recent_videos"][0]["analytics"]["averageViewPercentage"] == 94.5
+    assert len(report["unanswered_comments"]) == 1
+    assert report["unanswered_comments"][0]["comment_id"] == "c1"

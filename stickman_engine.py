@@ -75,7 +75,7 @@ class StorySpec:
     description: str
     tags: list[str]
     scenes: list[SceneSpec]
-    voice: str = "en-US-AndrewMultilingualNeural"
+    voice: str = "en-US-AndrewNeural"
     voice_rate: str = "+6%"
     metadata: dict[str, Any] = field(default_factory=dict)
 
