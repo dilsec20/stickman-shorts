@@ -590,13 +590,27 @@ def render_scene_frame(
 
 
 async def _synthesize_edge_tts(text: str, out_mp3: Path, voice: str, rate: str) -> None:
+    import asyncio
+
     try:
         edge_tts = importlib.import_module("edge_tts")
     except ModuleNotFoundError as exc:
         raise RuntimeError("edge-tts is not installed. Run: pip install edge-tts") from exc
 
-    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate)
-    await comm.save(str(out_mp3))
+    last_exc: Exception | None = None
+    for attempt in range(1, 5):
+        try:
+            comm = edge_tts.Communicate(text=text, voice=voice, rate=rate)
+            await comm.save(str(out_mp3))
+            if out_mp3.exists() and out_mp3.stat().st_size > 0:
+                return
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 4:
+                await asyncio.sleep(1.5 * attempt)
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError(f"edge-tts produced empty audio for voice '{voice}'")
 
 
 def synthesize_speech(text: str, out_mp3: Path, voice: str, rate: str) -> float:
