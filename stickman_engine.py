@@ -57,6 +57,33 @@ THEMES: dict[str, dict[str, tuple[int, int, int]]] = {
         "npc": (110, 114, 126),
         "ground": (32, 26, 24),
     },
+    "midnight_indigo": {
+        "bg_top": (11, 14, 34),
+        "bg_bottom": (24, 22, 46),
+        "glow": (132, 148, 255),
+        "accent": (162, 178, 255),
+        "stick": (246, 248, 255),
+        "npc": (102, 108, 132),
+        "ground": (22, 24, 42),
+    },
+    "rainy_slate": {
+        "bg_top": (14, 18, 24),
+        "bg_bottom": (28, 34, 42),
+        "glow": (150, 182, 214),
+        "accent": (212, 228, 244),
+        "stick": (242, 246, 252),
+        "npc": (94, 102, 114),
+        "ground": (22, 26, 32),
+    },
+    "warm_classroom": {
+        "bg_top": (22, 20, 18),
+        "bg_bottom": (38, 34, 28),
+        "glow": (245, 198, 118),
+        "accent": (255, 214, 130),
+        "stick": (250, 248, 244),
+        "npc": (118, 114, 108),
+        "ground": (34, 30, 26),
+    },
 }
 
 
@@ -67,6 +94,7 @@ class SceneSpec:
     prop: str = "none"
     theme: str = "dark_gold"
     caption: str = ""
+    subtitle: str = ""
     min_duration: float = 3.2
     duration: float = 4.2
     second_character: bool = False
@@ -75,7 +103,9 @@ class SceneSpec:
     speech_bubble: str = ""
     weather: str = "none"
     split_screen: dict[str, Any] | None = None
+    vertical_split: dict[str, Any] | None = None
     multi_track: list[dict[str, Any]] | None = None
+    counter: dict[str, Any] | None = None
 
 
 @dataclass
@@ -89,6 +119,7 @@ class StorySpec:
     voice: str = "en-US-AndrewNeural"
     voice_rate: str = "+6%"
     mode: str = "narrated"  # "narrated" or "visual"
+    music_style: str = "auto"  # "auto", "drone", "sad_piano", "tension_tick", "dark_pulse", "uplifting_dawn"
     watermark: str = "@StickMindShorts"
     show_progress_bar: bool = False
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -346,6 +377,54 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["torso_lean"] = (15.0 + 42.0 * drop) * facing
         pose["sh_l"] = (110.0 + 40.0 * drop) * facing
         pose["sh_r"] = (-110.0 - 30.0 * drop) * facing
+    elif action == "bed_phone":
+        pose["crouch"] = 54.0 * scale
+        pose["torso_lean"] = -58.0 * facing
+        pose["head_tilt"] = 22.0 * facing
+        pose["hip_l"] = 84.0 * facing
+        pose["knee_l"] = -18.0 * facing
+        pose["hip_r"] = 76.0 * facing
+        pose["knee_r"] = -26.0 * facing
+        pose["sh_l"] = 82.0 * facing
+        pose["elb_l"] = 48.0 * facing
+        pose["sh_r"] = 90.0 * facing
+        pose["elb_r"] = 42.0 * facing
+    elif action == "pull_up":
+        pull = 0.5 + 0.5 * math.sin(t_sec * 4.2)
+        pose["bob"] = (110.0 + 52.0 * pull) * scale
+        pose["torso_lean"] = 2.0 * facing
+        pose["hip_l"] = 14.0 * facing
+        pose["knee_l"] = -32.0 * facing
+        pose["hip_r"] = -14.0 * facing
+        pose["knee_r"] = -32.0 * facing
+        pose["sh_l"] = 162.0 - 36.0 * pull
+        pose["elb_l"] = -28.0 * pull
+        pose["sh_r"] = -(162.0 - 36.0 * pull)
+        pose["elb_r"] = 28.0 * pull
+    elif action == "give_umbrella":
+        pose["torso_lean"] = 14.0 * facing
+        pose["head_tilt"] = 6.0 * facing
+        pose["hip_l"] = 12.0 * facing
+        pose["knee_l"] = -6.0 * facing
+        pose["hip_r"] = -12.0 * facing
+        pose["knee_r"] = -6.0 * facing
+        pose["sh_r"] = 86.0 * facing
+        pose["elb_r"] = 18.0 * facing
+        pose["sh_l"] = -18.0 * facing
+        pose["elb_l"] = -18.0 * facing
+    elif action == "walk_away_sad":
+        s = math.sin(t_sec * 4.2)
+        pose["bob"] = abs(math.cos(t_sec * 4.2)) * 4.0 * scale
+        pose["torso_lean"] = 18.0 * facing
+        pose["head_tilt"] = 36.0 * facing
+        pose["hip_l"] = 18.0 * s * facing
+        pose["knee_l"] = max(4.0, -18.0 * s) * facing
+        pose["hip_r"] = -18.0 * s * facing
+        pose["knee_r"] = max(4.0, 18.0 * s) * facing
+        pose["sh_l"] = -10.0 * facing
+        pose["elb_l"] = -8.0 * facing
+        pose["sh_r"] = 10.0 * facing
+        pose["elb_r"] = -8.0 * facing
 
     return pose
 
@@ -496,6 +575,17 @@ def _draw_stickman(
         draw.rectangle([cx - 24 * scale, cy - 16 * scale, cx + 24 * scale, cy + 16 * scale], fill=(42, 160, 96), outline=(210, 255, 225), width=2)
         return cx, cy, head_center[0], head_center[1]
 
+    if action == "bed_phone":
+        px, py = r_hand[0] + 10 * facing * scale, r_hand[1] - 18 * scale
+        draw.rectangle([px - 10 * scale, py - 18 * scale, px + 10 * scale, py + 18 * scale], fill=(110, 195, 255), outline=(240, 250, 255), width=2)
+        return px, py, head_center[0], head_center[1]
+
+    if action == "give_umbrella":
+        ux, uy = r_hand[0] + 24 * facing * scale, r_hand[1] - 60 * scale
+        draw.line([(r_hand[0], r_hand[1] + 10 * scale), (ux, uy)], fill=(200, 206, 218), width=5)
+        draw.chord([ux - 68 * scale, uy - 44 * scale, ux + 68 * scale, uy + 44 * scale], start=180, end=360, fill=(232, 68, 82), outline=(255, 220, 224), width=3)
+        return ux, uy, head_center[0], head_center[1]
+
     if prop_item == "axe_tree" or action == "sharpen":
         axe_end = (r_hand[0] + 45 * facing * scale, r_hand[1] + 12 * scale)
         draw.line([r_hand, axe_end], fill=(170, 130, 86), width=7)
@@ -593,6 +683,44 @@ def _draw_environment_prop(
             draw.line([(fx, ground_y), (fx, fy)], fill=(225, 225, 232), width=7)
             wave_off = math.sin(t_sec * 5.0) * 10
             draw.polygon([(fx, fy), (fx + 115, fy + 26 + wave_off), (fx, fy + 58)], fill=accent)
+    elif prop == "streetlamp_rain":
+        lx = 790
+        draw.line([(lx, ground_y), (lx, ground_y - 540)], fill=(70, 76, 90), width=10)
+        draw.line([(lx, ground_y - 540), (lx - 75, ground_y - 540)], fill=(70, 76, 90), width=8)
+        draw.polygon([(lx - 90, ground_y - 528), (lx - 60, ground_y - 528), (lx - 20, ground_y), (lx - 220, ground_y)], fill=(48, 44, 34))
+        draw.ellipse([lx - 95, ground_y - 548, lx - 55, ground_y - 520], fill=(255, 224, 130))
+        # Empty bus stop bench silhouette
+        draw.rectangle([160, ground_y - 75, 340, ground_y - 60], fill=(48, 54, 66))
+        draw.line([(180, ground_y - 60), (180, ground_y)], fill=(48, 54, 66), width=8)
+        draw.line([(320, ground_y - 60), (320, ground_y)], fill=(48, 54, 66), width=8)
+    elif prop == "classroom_desk":
+        # Chalkboard background + exam desk
+        draw.rectangle([140, ground_y - 560, 940, ground_y - 240], fill=(26, 52, 42), outline=(120, 92, 62), width=10)
+        fnt_f = load_font(120, bold=True)
+        draw.text((490, ground_y - 470), "F", font=fnt_f, fill=(235, 68, 78))
+        draw.rectangle([400, ground_y - 120, 680, ground_y - 100], fill=(82, 70, 58))
+        draw.line([(425, ground_y - 100), (425, ground_y)], fill=(82, 70, 58), width=10)
+        draw.line([(655, ground_y - 100), (655, ground_y)], fill=(82, 70, 58), width=10)
+    elif prop == "gym_bar":
+        # Glowing overhead pull-up rig
+        draw.line([(240, ground_y), (240, ground_y - 470)], fill=(70, 74, 86), width=12)
+        draw.line([(840, ground_y), (840, ground_y - 470)], fill=(70, 74, 86), width=12)
+        draw.line([(240, ground_y - 470), (840, ground_y - 470)], fill=accent, width=10)
+    elif prop == "bed_lamp":
+        # Cozy night window + bed + lamp
+        draw.rectangle([170, ground_y - 480, 410, ground_y - 260], fill=(20, 30, 54), outline=(72, 82, 106), width=5)
+        draw.line([(290, ground_y - 480), (290, ground_y - 260)], fill=(72, 82, 106), width=4)
+        draw.line([(170, ground_y - 370), (410, ground_y - 370)], fill=(72, 82, 106), width=4)
+        draw.rounded_rectangle([310, ground_y - 135, 770, ground_y - 40], radius=16, fill=(46, 56, 78), outline=(92, 106, 134), width=3)
+        draw.rectangle([320, ground_y - 40, 345, ground_y], fill=(64, 52, 42))
+        draw.rectangle([735, ground_y - 40, 760, ground_y], fill=(64, 52, 42))
+    elif prop == "rooftop_sunrise":
+        # Warm glowing sun dome behind city skyline
+        draw.ellipse([360, ground_y - 320, 720, ground_y + 40], fill=(180, 105, 48))
+        draw.ellipse([410, ground_y - 270, 670, ground_y - 10], fill=(255, 196, 86))
+        for bx, bw, bh in [(60, 140, 160), (210, 130, 210), (740, 150, 190), (900, 140, 140)]:
+            draw.rectangle([bx, ground_y - bh, bx + bw, ground_y], fill=(22, 24, 34))
+        draw.rectangle([0, ground_y - 20, WIDTH, ground_y], fill=(38, 40, 52))
 
 
 def _draw_weather_and_particles(
@@ -934,6 +1062,8 @@ def render_scene_frame(
     burst: tuple[float, float] | None = None
     if scene.multi_track:
         _render_multi_track(draw, scene, hook, scene_t, progress, theme)
+    elif scene.vertical_split:
+        _render_vertical_split(draw, scene, scene_t, progress, theme)
     elif scene.split_screen:
         burst = _render_split_screen(frame, draw, scene, scene_t, progress, theme)
     else:
@@ -963,29 +1093,31 @@ def render_scene_frame(
                     blindfolded=is_blindfold,
                 )
 
-        if scene.action in ("walk", "run"):
+        if scene.action in ("walk", "run", "walk_away_sad"):
             char_x = _lerp(240.0, 740.0, progress)
         elif scene.action == "climb":
             char_x = _lerp(360.0, 620.0, progress)
             ground_y = _lerp(1230.0, 1080.0, progress)
-        elif scene.action in ("dig", "sharpen", "breakthrough"):
-            char_x = 520.0
+        elif scene.action in ("dig", "sharpen", "breakthrough", "pull_up"):
+            char_x = 540.0
         else:
             char_x = 480.0
 
-        # Optional secondary rival/teacher character
+        # Optional secondary rival/teacher/recipient character
         if scene.second_character:
+            sec_x = char_x + 175.0 if scene.action == "give_umbrella" else char_x - 210.0
+            sec_act = "bow" if scene.action == "give_umbrella" else "think"
             _draw_stickman(
                 draw,
-                char_x - 210.0,
+                sec_x,
                 ground_y,
-                "think",
+                sec_act,
                 scene_t + 0.5,
                 progress,
-                scale=1.18,
+                scale=1.14,
                 color=theme["npc"],
                 accent=theme["npc"],
-                facing=1,
+                facing=-1 if scene.action == "give_umbrella" else 1,
                 is_hero=False,
             )
 
@@ -1006,12 +1138,28 @@ def render_scene_frame(
         if scene.action in ("dig", "sharpen", "breakthrough", "celebrate", "stand_tall"):
             burst = (hx, hy)
 
+        if scene.counter:
+            c_lbl = str(scene.counter.get("label", "REPS")).upper()
+            c_start = int(scene.counter.get("start", 0))
+            c_end = int(scene.counter.get("end", 25))
+            c_val = int(round(_lerp(c_start, c_end, _ease_in_out(progress))))
+            cnt_fnt = load_font(68, bold=True)
+            lbl_fnt = load_font(34, bold=True)
+            val_txt = "INF" if scene.counter.get("infinity") and progress > 0.88 else str(c_val)
+            vw = draw.textbbox((0, 0), val_txt, font=cnt_fnt)[2]
+            lw = draw.textbbox((0, 0), c_lbl, font=lbl_fnt)[2]
+            draw.text(((WIDTH - vw) // 2, 430), val_txt, font=cnt_fnt, fill=theme["accent"])
+            draw.text(((WIDTH - lw) // 2, 515), c_lbl, font=lbl_fnt, fill=(235, 240, 248))
+
         if scene.label:
             _draw_concept_label(draw, scene.label, char_x, head_y - 115, color=theme["accent"])
         if scene.speech_bubble:
             _draw_speech_bubble(draw, scene.speech_bubble, head_x, head_y)
 
     _draw_weather_and_particles(draw, scene_t, theme, scene.weather, burst_origin=burst)
+
+    if scene.subtitle:
+        _draw_silent_subtitle(draw, scene.subtitle)
 
     caption_text = scene.caption or scene.narration
     if caption_text or (hook and show_progress_bar and not scene.multi_track):
@@ -1028,6 +1176,112 @@ def render_scene_frame(
         draw.text(((WIDTH - (wb[2] - wb[0])) // 2, 1660), watermark, font=wm_font, fill=(130, 136, 150))
 
     return frame
+
+
+def _draw_silent_subtitle(draw: ImageDraw.ImageDraw, subtitle: str) -> None:
+    """Clean cinematic film subtitle with dark outline and no heavy box."""
+    if not subtitle.strip():
+        return
+    fnt = load_font(48, bold=True)
+    lines = _wrap_text(draw, subtitle.strip(), fnt, WIDTH - 140)[:2]
+    y = 1385
+    for ln in lines:
+        tw, th = draw.textbbox((0, 0), ln, font=fnt)[2:4]
+        x = (WIDTH - tw) // 2
+        for dx, dy in [(-3, 0), (3, 0), (0, -3), (0, 3), (3, 3)]:
+            draw.text((x + dx, y + dy), ln, font=fnt, fill=(8, 10, 14))
+        draw.text((x, y), ln, font=fnt, fill=(250, 250, 252))
+        y += th + 18
+
+
+def _render_vertical_split(
+    draw: ImageDraw.ImageDraw,
+    scene: SceneSpec,
+    scene_t: float,
+    progress: float,
+    theme: dict[str, tuple[int, int, int]],
+) -> None:
+    """Render left vs right vertical split-screen comparison (e.g., 11:01 PM You vs Disciplined You)."""
+    vs = scene.vertical_split or {}
+    mid_x = WIDTH // 2
+    ground_y = 1260.0
+
+    # Left and right floor slabs
+    draw.rectangle([0, int(ground_y), mid_x, HEIGHT], fill=(20, 24, 34))
+    draw.rectangle([mid_x, int(ground_y), WIDTH, HEIGHT], fill=(26, 28, 38))
+    draw.line([(0, int(ground_y)), (mid_x, int(ground_y))], fill=(120, 132, 152), width=4)
+    draw.line([(mid_x, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=4)
+
+    # Top labels & optional clock
+    left_label = str(vs.get("left_label", "YOU")).upper()
+    right_label = str(vs.get("right_label", "DISCIPLINED YOU")).upper()
+    clock_text = str(vs.get("clock_text", "")).upper()
+
+    lbl_fnt = load_font(34, bold=True)
+    clk_fnt = load_font(60, bold=True)
+    for cx, txt, col in [
+        (mid_x * 0.5, left_label, (186, 194, 210)),
+        (mid_x * 1.5, right_label, theme["accent"]),
+    ]:
+        tw = draw.textbbox((0, 0), txt, font=lbl_fnt)[2]
+        draw.text((cx - tw * 0.5, 255), txt, font=lbl_fnt, fill=col)
+        if clock_text:
+            cw = draw.textbbox((0, 0), clock_text, font=clk_fnt)[2]
+            draw.text((cx - cw * 0.5, 315), clock_text, font=clk_fnt, fill=(248, 250, 255))
+
+    # Left scene (window + bed or desk)
+    left_prop = str(vs.get("left_prop", "bed"))
+    if left_prop == "bed":
+        draw.rectangle([90, ground_y - 420, 280, ground_y - 240], fill=(18, 28, 52), outline=(66, 76, 98), width=4)
+        draw.rounded_rectangle([80, ground_y - 115, 450, ground_y - 35], radius=14, fill=(42, 52, 74), outline=(88, 102, 130), width=3)
+    else:
+        draw.rectangle([100, ground_y - 115, 420, ground_y - 95], fill=(56, 48, 42))
+        draw.line([(130, ground_y - 95), (130, ground_y)], fill=(56, 48, 42), width=8)
+        draw.line([(390, ground_y - 95), (390, ground_y)], fill=(56, 48, 42), width=8)
+
+    left_action = str(vs.get("left_action", "bed_phone"))
+    _draw_stickman(
+        draw,
+        265.0,
+        ground_y,
+        left_action,
+        scene_t,
+        progress,
+        scale=1.02,
+        color=theme["npc"],
+        accent=theme["npc"],
+        is_hero=False,
+    )
+
+    # Right scene (desk + lamp or pull-up/summit)
+    right_prop = str(vs.get("right_prop", "desk"))
+    if right_prop == "desk":
+        draw.rectangle([mid_x + 260, ground_y - 420, mid_x + 450, ground_y - 240], fill=(22, 34, 58), outline=(92, 108, 138), width=4)
+        draw.rectangle([mid_x + 110, ground_y - 115, mid_x + 430, ground_y - 95], fill=(64, 54, 46), outline=theme["accent"], width=2)
+        draw.line([(mid_x + 140, ground_y - 95), (mid_x + 140, ground_y)], fill=(64, 54, 46), width=8)
+        draw.line([(mid_x + 400, ground_y - 95), (mid_x + 400, ground_y)], fill=(64, 54, 46), width=8)
+        draw.polygon([(mid_x + 310, ground_y - 210), (mid_x + 370, ground_y - 210), (mid_x + 405, ground_y - 115), (mid_x + 275, ground_y - 115)], fill=(68, 60, 32))
+    elif right_prop == "gym_bar":
+        draw.line([(mid_x + 90, ground_y), (mid_x + 90, ground_y - 420)], fill=(74, 78, 90), width=10)
+        draw.line([(WIDTH - 90, ground_y), (WIDTH - 90, ground_y - 420)], fill=(74, 78, 90), width=10)
+        draw.line([(mid_x + 90, ground_y - 420), (WIDTH - 90, ground_y - 420)], fill=theme["accent"], width=9)
+
+    right_action = str(vs.get("right_action", "study"))
+    _draw_stickman(
+        draw,
+        mid_x + 270.0,
+        ground_y,
+        right_action,
+        scene_t,
+        progress,
+        scale=1.04,
+        color=theme["stick"],
+        accent=theme["accent"],
+        is_hero=True,
+    )
+
+    # Crisp center vertical split line
+    draw.rectangle([mid_x - 4, 210, mid_x + 4, HEIGHT - 285], fill=(235, 240, 250))
 
 
 async def _synthesize_edge_tts(text: str, out_mp3: Path, voice: str, rate: str) -> None:
@@ -1102,32 +1356,73 @@ def synthesize_ambient_wav(
     duration_sec: float,
     sample_rate: int = 24000,
     rich_pulse: bool = False,
+    music_style: str = "auto",
+    has_rain: bool = False,
 ) -> None:
-    """Synthesize a cinematic ambient drone pad (and subtle pulse for visual-only Shorts)."""
+    """Synthesize distinct background music tracks (sad_piano, tension_tick, dark_pulse, uplifting_dawn, drone)."""
     n_samples = max(1, int(duration_sec * sample_rate))
     t = np.linspace(0.0, duration_sec, n_samples, endpoint=False, dtype=np.float32)
 
-    lfo = 0.65 + 0.35 * np.sin(2.0 * np.pi * 0.22 * t)
-    sig = (
-        0.45 * np.sin(2.0 * np.pi * 110.0 * t)
-        + 0.30 * np.sin(2.0 * np.pi * 164.81 * t)
-        + 0.18 * np.sin(2.0 * np.pi * 220.0 * t)
-        + 0.10 * np.sin(2.0 * np.pi * 329.63 * t)
-    ) * lfo
+    style = music_style
+    if style == "auto":
+        style = "dark_pulse" if rich_pulse else "drone"
 
-    if rich_pulse:
-        # Subtle heartbeat sub-pulse (~75 BPM) + late climax rise
-        beat_phase = (t * 1.25) % 1.0
-        kick = np.exp(-beat_phase * 14.0) * np.sin(2.0 * np.pi * 55.0 * t) * 0.55
-        swell = np.linspace(0.65, 1.35, n_samples, dtype=np.float32)
-        sig = (sig + kick) * swell
+    if style == "sad_piano":
+        # Melancholy A-minor / F / C / G piano-like plucked progression
+        notes = [220.0, 261.63, 329.63, 220.0, 174.61, 220.0, 261.63, 196.0]
+        step_dur = 0.75
+        sig = np.zeros(n_samples, dtype=np.float32)
+        for idx in range(int(duration_sec / step_dur) + 1):
+            t0 = idx * step_dur
+            s_idx = int(t0 * sample_rate)
+            if s_idx >= n_samples:
+                break
+            freq = notes[idx % len(notes)]
+            lt = t[s_idx:] - t0
+            env = np.exp(-lt * 2.4) * (1.0 - np.exp(-lt * 60.0))
+            tone = 0.55 * np.sin(2.0 * np.pi * freq * lt) + 0.20 * np.sin(4.0 * np.pi * freq * lt) + 0.25 * np.sin(np.pi * freq * lt)
+            sig[s_idx:] += tone * env * 0.55
+    elif style == "tension_tick":
+        # Clock tick every 0.5s + low suspense drone
+        sig = 0.28 * np.sin(2.0 * np.pi * 82.41 * t) + 0.16 * np.sin(2.0 * np.pi * 123.47 * t)
+        tick_phase = (t * 2.0) % 1.0
+        tick = np.exp(-tick_phase * 48.0) * np.sin(2.0 * np.pi * 1450.0 * t) * 0.42
+        sig = sig + tick
+    elif style == "uplifting_dawn":
+        # Warm swelling major/sus4 chord progression
+        swell = np.linspace(0.55, 1.35, n_samples, dtype=np.float32)
+        sig = (
+            0.40 * np.sin(2.0 * np.pi * 130.81 * t)
+            + 0.30 * np.sin(2.0 * np.pi * 196.00 * t)
+            + 0.22 * np.sin(2.0 * np.pi * 261.63 * t)
+            + 0.16 * np.sin(2.0 * np.pi * 329.63 * t)
+        ) * swell
+    else:
+        lfo = 0.65 + 0.35 * np.sin(2.0 * np.pi * 0.22 * t)
+        sig = (
+            0.45 * np.sin(2.0 * np.pi * 110.0 * t)
+            + 0.30 * np.sin(2.0 * np.pi * 164.81 * t)
+            + 0.18 * np.sin(2.0 * np.pi * 220.0 * t)
+            + 0.10 * np.sin(2.0 * np.pi * 329.63 * t)
+        ) * lfo
+        if style == "dark_pulse" or rich_pulse:
+            beat_phase = (t * 1.25) % 1.0
+            kick = np.exp(-beat_phase * 14.0) * np.sin(2.0 * np.pi * 55.0 * t) * 0.55
+            swell = np.linspace(0.65, 1.35, n_samples, dtype=np.float32)
+            sig = (sig + kick) * swell
+
+    if has_rain:
+        rng = np.random.default_rng(42)
+        white = rng.standard_normal(n_samples).astype(np.float32)
+        rain = np.convolve(white, np.ones(12, dtype=np.float32) / 12.0, mode="same")
+        sig = sig + rain * 0.18
 
     fade_len = min(n_samples // 4, int(0.8 * sample_rate))
     if fade_len > 0:
         sig[:fade_len] *= np.linspace(0.0, 1.0, fade_len, dtype=np.float32)
         sig[-fade_len:] *= np.linspace(1.0, 0.0, fade_len, dtype=np.float32)
 
-    gain = 0.26 if rich_pulse else 0.11
+    gain = 0.26 if (rich_pulse or style != "drone") else 0.11
     pcm = np.clip(sig * gain * 32767.0, -32767, 32767).astype(np.int16)
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(1)
@@ -1185,7 +1480,14 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
             raise ValueError(f"Story '{story.id}' duration {total_dur:.1f}s exceeds YouTube Shorts 60s limit.")
 
         ambient_wav = tmp_dir / "ambient.wav"
-        synthesize_ambient_wav(ambient_wav, total_dur, rich_pulse=is_visual_only)
+        has_rain = any(sc.weather == "rain" for sc in story.scenes)
+        synthesize_ambient_wav(
+            ambient_wav,
+            total_dur,
+            rich_pulse=is_visual_only,
+            music_style=story.music_style,
+            has_rain=has_rain,
+        )
         mixed_wav = tmp_dir / "mixed.wav"
 
         if is_visual_only or not scene_audio_files:

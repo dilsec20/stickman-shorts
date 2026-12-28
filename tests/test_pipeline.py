@@ -113,6 +113,29 @@ def test_render_split_screen_and_visual_mode(tmp_path: Path):
     assert frame_multi.size == (WIDTH, HEIGHT)
 
 
+def test_variety_modes_and_music_styles(tmp_path: Path):
+    from stories_bank import BUILTIN_STORIES
+
+    # Verify vertical_split, streetlamp_rain + sad subtitle, and gym_bar + pull_up + counter render cleanly
+    for st_idx in (0, 1, 2):
+        st = BUILTIN_STORIES[st_idx]
+        for sc in st.scenes:
+            frame = render_scene_frame(
+                build_background_cache(sc.theme),
+                sc,
+                hook=st.hook,
+                scene_t=2.0,
+                scene_duration=sc.duration,
+                watermark=st.watermark,
+            )
+            assert frame.size == (WIDTH, HEIGHT)
+
+    for idx, style in enumerate(["sad_piano", "tension_tick", "dark_pulse", "uplifting_dawn", "drone"]):
+        wav_path = tmp_path / f"music_{idx}.wav"
+        synthesize_ambient_wav(wav_path, duration_sec=2.0, music_style=style, has_rain=(style == "sad_piano"))
+        assert wav_path.exists() and wav_path.stat().st_size > 1000
+
+
 def test_synthesize_ambient_wav(tmp_path: Path):
     wav_path = tmp_path / "ambient.wav"
     synthesize_ambient_wav(wav_path, duration_sec=2.0)
