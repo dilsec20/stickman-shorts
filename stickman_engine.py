@@ -1032,23 +1032,39 @@ def render_scene_frame(
 
 async def _synthesize_edge_tts(text: str, out_mp3: Path, voice: str, rate: str) -> None:
     import asyncio
+    import inspect
+    import ssl
 
     try:
         edge_tts = importlib.import_module("edge_tts")
     except ModuleNotFoundError as exc:
         raise RuntimeError("edge-tts is not installed. Run: pip install edge-tts") from exc
 
+    ca_file = os.environ.get("SSL_CERT_FILE", "").strip()
+    supports_connector = "connector" in inspect.signature(edge_tts.Communicate).parameters
+
     last_exc: Exception | None = None
-    for attempt in range(4):
+    for attempt in range(6):
+        connector = None
         try:
-            comm = edge_tts.Communicate(text=text, voice=voice, rate=rate)
+            kwargs: dict[str, Any] = {"text": text, "voice": voice, "rate": rate}
+            if supports_connector and ca_file and os.path.exists(ca_file):
+                aiohttp = importlib.import_module("aiohttp")
+                ssl_ctx = ssl.create_default_context(cafile=ca_file)
+                connector = aiohttp.TCPConnector(ssl=ssl_ctx)
+                kwargs["connector"] = connector
+            comm = edge_tts.Communicate(**kwargs)
             await comm.save(str(out_mp3))
+            await asyncio.sleep(0.6)
             return
         except Exception as exc:
             last_exc = exc
-            if attempt < 3:
-                await asyncio.sleep(1.5 * (2**attempt))
-    raise RuntimeError(f"edge-tts failed after 4 attempts: {last_exc}") from last_exc
+            if attempt < 5:
+                await asyncio.sleep(1.5 * (1.6**attempt))
+        finally:
+            if connector is not None:
+                await connector.close()
+    raise RuntimeError(f"edge-tts failed after 6 attempts: {last_exc}") from last_exc
 
 
 def synthesize_speech(text: str, out_mp3: Path, voice: str, rate: str) -> float:
