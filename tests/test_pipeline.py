@@ -137,20 +137,21 @@ def test_variety_modes_and_music_styles(tmp_path: Path):
 
 
 def test_expressions_gender_dof_quote_and_thermometer(tmp_path: Path):
-    heartbreak_story = next(s for s in BUILTIN_STORIES if s.id == "she-walked-away-he-built-an-empire")
-    for idx, sc in enumerate(heartbreak_story.scenes):
-        frame = render_scene_frame(
-            build_background_cache(sc.theme),
-            sc,
-            hook=heartbreak_story.hook,
-            scene_t=min(1.6, sc.duration * 0.5),
-            scene_duration=sc.duration,
-            watermark=heartbreak_story.watermark,
-            show_progress_bar=heartbreak_story.show_progress_bar,
-        )
-        assert frame.size == (WIDTH, HEIGHT)
-        assert frame.mode == "RGB"
-        assert frame.getextrema() != ((0, 0), (0, 0), (0, 0))
+    for story_id in ("she-walked-away-he-built-an-empire", "thomas-edison-10000-ways"):
+        st = next(s for s in BUILTIN_STORIES if s.id == story_id)
+        for sc in st.scenes:
+            frame = render_scene_frame(
+                build_background_cache(sc.theme),
+                sc,
+                hook=st.hook,
+                scene_t=min(1.6, sc.duration * 0.5),
+                scene_duration=sc.duration,
+                watermark=st.watermark,
+                show_progress_bar=st.show_progress_bar,
+            )
+            assert frame.size == (WIDTH, HEIGHT)
+            assert frame.mode == "RGB"
+            assert frame.getextrema() != ((0, 0), (0, 0), (0, 0))
 
     for emo in ("sad", "heartbroken", "angry", "focused", "determined", "shocked", "happy", "winning"):
         sc_emo = SceneSpec(

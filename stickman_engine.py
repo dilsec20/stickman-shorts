@@ -794,6 +794,7 @@ def _draw_environment_prop(
     progress: float,
     theme: dict[str, tuple[int, int, int]],
     y_top: float = 0.0,
+    action: str = "walk",
 ) -> None:
     accent = theme["accent"]
     if prop in ("rock_wall", "diamonds", "brick_wall"):
@@ -926,6 +927,28 @@ def _draw_environment_prop(
                 sy = cy + hr * 0.5 + crack_t * (140.0 + s_idx * 42.0)
                 sx = cx + (s_idx - 2) * (22.0 + crack_t * 28.0)
                 draw.polygon([(sx, sy - 8), (sx + 8, sy), (sx, sy + 8), (sx - 8, sy)], fill=(255, 118, 128))
+    elif prop == "light_bulb":
+        # Menlo Park lab table + vintage glass incandescent bulb on brass stand
+        bx, by = 740, ground_y - 120
+        draw.rectangle([575, ground_y - 120, 910, ground_y - 100], fill=(64, 52, 42), outline=(120, 96, 74), width=2)
+        draw.line([(605, ground_y - 100), (605, ground_y)], fill=(64, 52, 42), width=10)
+        draw.line([(880, ground_y - 100), (880, ground_y)], fill=(64, 52, 42), width=10)
+        # Brass stand & screw socket
+        draw.rectangle([bx - 28, by - 12, bx + 28, by], fill=(142, 114, 56))
+        draw.line([(bx, by - 12), (bx, by - 140)], fill=(168, 136, 68), width=8)
+        cx, cy = bx, by - 215
+        br = 68
+        is_lit = action in ("breakthrough", "celebrate", "stand_tall")
+        if is_lit:
+            draw.ellipse([cx - br, cy - br, cx + br, cy + br], fill=(78, 66, 36), outline=(255, 224, 128), width=5)
+            # Radiant glowing filament arch
+            draw.line([(cx - 18, cy + 48), (cx - 12, cy - 12), (cx, cy + 10), (cx + 12, cy - 12), (cx + 18, cy + 48)], fill=(255, 250, 215), width=6)
+        else:
+            flicker = 1.0 if math.sin(t_sec * 18.0) > -0.1 else 0.25
+            draw.ellipse([cx - br, cy - br, cx + br, cy + br], fill=(32, 36, 48), outline=(120, 132, 154), width=4)
+            f_col = (int(245 * flicker), int(105 * flicker), int(58 * flicker))
+            draw.line([(cx - 18, cy + 48), (cx - 12, cy - 8), (cx, cy + 12), (cx + 12, cy - 8), (cx + 18, cy + 48)], fill=f_col, width=4)
+        draw.rectangle([cx - 24, cy + br - 10, cx + 24, cy + br + 18], fill=(156, 132, 74), outline=(90, 74, 42), width=2)
 
 
 def _draw_translucent_lighting(
@@ -934,9 +957,10 @@ def _draw_translucent_lighting(
     ground_y: float,
     t_sec: float,
     theme: dict[str, tuple[int, int, int]],
+    action: str = "walk",
 ) -> Image.Image:
     """Composite translucent polygonal lamp cones and volumetric beams in RGBA before RGB conversion."""
-    if prop not in ("streetlamp_rain", "desk_books", "summit", "sunbeam", "rooftop_sunrise"):
+    if prop not in ("streetlamp_rain", "desk_books", "summit", "sunbeam", "rooftop_sunrise", "light_bulb"):
         return frame
 
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
@@ -952,6 +976,14 @@ def _draw_translucent_lighting(
         odraw.polygon([(lx - 82, ground_y - 528), (lx - 68, ground_y - 528), (lx - 35, ground_y), (lx - 170, ground_y)], fill=(255, 240, 185, a2))
     elif prop == "desk_books":
         odraw.polygon([(580, ground_y - 235), (650, ground_y - 235), (725, ground_y - 95), (505, ground_y - 95)], fill=(120, 238, 162, 54))
+    elif prop == "light_bulb":
+        cx, cy = 740, ground_y - 335
+        if action in ("breakthrough", "celebrate", "stand_tall"):
+            for rad, alpha in ((460, 28), (300, 48), (170, 82)):
+                odraw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=(255, 224, 118, alpha))
+        else:
+            fa = int(38 * (0.45 + 0.55 * max(0.0, math.sin(t_sec * 14.0))))
+            odraw.ellipse([cx - 140, cy - 140, cx + 140, cy + 140], fill=(255, 112, 68, fa))
     else:
         odraw.polygon([(440, 40), (640, 40), (850, ground_y), (230, ground_y)], fill=(glow[0], glow[1], glow[2], 42))
 
@@ -1400,8 +1432,8 @@ def render_scene_frame(
             draw.rectangle([0, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
             draw.line([(0, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=4)
 
-        _draw_environment_prop(draw, scene.prop, ground_y, scene_t, progress, theme)
-        frame = _draw_translucent_lighting(frame, scene.prop, ground_y, scene_t, theme)
+        _draw_environment_prop(draw, scene.prop, ground_y, scene_t, progress, theme, action=scene.action)
+        frame = _draw_translucent_lighting(frame, scene.prop, ground_y, scene_t, theme, action=scene.action)
         if scene.dof_blur:
             frame = frame.filter(ImageFilter.GaussianBlur(radius=5.5))
         draw = ImageDraw.Draw(frame)
@@ -1445,6 +1477,10 @@ def render_scene_frame(
                 sec_facing = 1 if scene.second_action == "walk_away_sad" else -1
                 if scene.action not in ("walk", "run"):
                     char_x = 340.0
+            elif scene.second_emotion == "angry" and scene.action == "bow":
+                sec_x = 710.0
+                sec_facing = -1
+                char_x = 360.0
             elif scene.action == "give_umbrella":
                 sec_x = char_x + 175.0
                 sec_facing = -1
@@ -1506,7 +1542,7 @@ def render_scene_frame(
             draw.text(((WIDTH - lw) // 2, 515), c_lbl, font=lbl_fnt, fill=(235, 240, 248))
 
         if scene.label:
-            lbl_y = head_y - (168 if scene.action in ("celebrate", "stand_tall", "breakthrough") else 138)
+            lbl_y = head_y - (205 if scene.action in ("celebrate", "stand_tall", "breakthrough") else 138)
             _draw_concept_label(draw, scene.label, char_x, lbl_y, color=theme["accent"])
         if scene.speech_bubble:
             _draw_speech_bubble(draw, scene.speech_bubble, head_x, head_y)
@@ -2115,9 +2151,21 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
         is_visual_only = story.mode == "visual" or all(not s.narration.strip() for s in story.scenes)
 
         for idx, sc in enumerate(story.scenes):
-            if is_visual_only or not sc.narration.strip():
+            if is_visual_only:
                 dur = max(sc.min_duration, sc.duration)
                 scene_durations.append(dur)
+            elif not sc.narration.strip():
+                # Silent opening/closing card inside a narrated film: pad matching silent WAV so audio aligns 1:1
+                dur = max(sc.min_duration, sc.duration)
+                scene_durations.append(dur)
+                silent_wav = tmp_dir / f"voice_pad_{idx}.wav"
+                silent_n = max(1, int(round(dur * 24000)))
+                with wave.open(str(silent_wav), "wb") as swf:
+                    swf.setnchannels(1)
+                    swf.setsampwidth(2)
+                    swf.setframerate(24000)
+                    swf.writeframes(b"\x00\x00" * silent_n)
+                scene_audio_files.append(silent_wav)
             else:
                 mp3_path = tmp_dir / f"voice_{idx}.mp3"
                 tts_dur = synthesize_speech(sc.narration, mp3_path, voice=story.voice, rate=story.voice_rate)
@@ -2207,7 +2255,7 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
                     "-i",
                     str(ambient_wav),
                     "-filter_complex",
-                    "[0:a]volume=1.0,pan=stereo|c0=c0|c1=c0[v];[1:a]volume=0.26[a];[v][a]amix=inputs=2:duration=first:normalize=0[out]",
+                    "[0:a]volume=1.18,pan=stereo|c0=c0|c1=c0[v];[1:a]volume=0.34[a];[v][a]amix=inputs=2:duration=longest:normalize=0[out]",
                     "-map",
                     "[out]",
                     "-ar",
