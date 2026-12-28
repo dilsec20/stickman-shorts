@@ -1533,6 +1533,8 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
         cmd = [
             ffmpeg,
             "-y",
+            "-loglevel",
+            "error",
             "-f",
             "rawvideo",
             "-vcodec",
@@ -1564,41 +1566,43 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
             "+faststart",
             str(out_mp4),
         ]
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-        assert proc.stdin is not None
+        ffmpeg_log = tmp_dir / "ffmpeg_stderr.log"
+        with ffmpeg_log.open("wb") as err_fh:
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=err_fh)
+            assert proc.stdin is not None
 
-        bg_caches: dict[str, Image.Image] = {}
-        prev_last_frame: Image.Image | None = None
-        blend_frames = 5  # ~0.16s smooth transition between scenes
-        try:
-            for sc, dur in zip(story.scenes, scene_durations):
-                if sc.theme not in bg_caches:
-                    bg_caches[sc.theme] = build_background_cache(sc.theme)
-                bg = bg_caches[sc.theme]
-                n_frames = max(1, int(round(dur * FPS)))
-                last_img: Image.Image | None = None
-                for f_idx in range(n_frames):
-                    img = render_scene_frame(
-                        bg,
-                        sc,
-                        story.hook,
-                        f_idx / FPS,
-                        dur,
-                        watermark=story.watermark,
-                        show_progress_bar=story.show_progress_bar,
-                    )
-                    if prev_last_frame is not None and f_idx < blend_frames:
-                        alpha = (f_idx + 1) / (blend_frames + 1)
-                        img = Image.blend(prev_last_frame, img, alpha)
-                    proc.stdin.write(img.tobytes())
-                    last_img = img
-                prev_last_frame = last_img
-        finally:
-            proc.stdin.close()
+            bg_caches: dict[str, Image.Image] = {}
+            prev_last_frame: Image.Image | None = None
+            blend_frames = 5  # ~0.16s smooth transition between scenes
+            try:
+                for sc, dur in zip(story.scenes, scene_durations):
+                    if sc.theme not in bg_caches:
+                        bg_caches[sc.theme] = build_background_cache(sc.theme)
+                    bg = bg_caches[sc.theme]
+                    n_frames = max(1, int(round(dur * FPS)))
+                    last_img: Image.Image | None = None
+                    for f_idx in range(n_frames):
+                        img = render_scene_frame(
+                            bg,
+                            sc,
+                            story.hook,
+                            f_idx / FPS,
+                            dur,
+                            watermark=story.watermark,
+                            show_progress_bar=story.show_progress_bar,
+                        )
+                        if prev_last_frame is not None and f_idx < blend_frames:
+                            alpha = (f_idx + 1) / (blend_frames + 1)
+                            img = Image.blend(prev_last_frame, img, alpha)
+                        proc.stdin.write(img.tobytes())
+                        last_img = img
+                    prev_last_frame = last_img
+            finally:
+                proc.stdin.close()
 
-        stderr_bytes = proc.stderr.read() if proc.stderr else b""
-        ret = proc.wait()
+            ret = proc.wait()
         if ret != 0:
-            raise RuntimeError(f"ffmpeg failed ({ret}): {stderr_bytes.decode('utf-8', 'replace')}")
+            err_text = ffmpeg_log.read_text(encoding="utf-8", errors="replace")
+            raise RuntimeError(f"ffmpeg failed ({ret}): {err_text}")
 
     return out_mp4
