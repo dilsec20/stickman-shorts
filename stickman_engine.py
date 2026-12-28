@@ -1711,6 +1711,155 @@ def probe_duration(media_path: Path) -> float:
     return float(res.stdout.strip())
 
 
+def _mix_stereo(
+    buf: np.ndarray,
+    start_idx: int,
+    mono: np.ndarray,
+    gain: float = 1.0,
+    pan: float = 0.0,
+) -> None:
+    """Mix a 1D waveform cleanly into a (2, N) stereo buffer with constant-power panning (-1..1)."""
+    if start_idx >= buf.shape[1] or mono.size == 0:
+        return
+    if start_idx < 0:
+        mono = mono[-start_idx:]
+        start_idx = 0
+    end_idx = min(buf.shape[1], start_idx + mono.size)
+    seg = mono[: end_idx - start_idx] * gain
+    angle = (max(-1.0, min(1.0, pan)) + 1.0) * (math.pi * 0.25)
+    buf[0, start_idx:end_idx] += seg * math.cos(angle)
+    buf[1, start_idx:end_idx] += seg * math.sin(angle)
+
+
+def _felt_piano_note(freq: float, dur_sec: float, sr: int, velocity: float = 1.0) -> np.ndarray:
+    """Warm felt/upright cinema piano note with string unison, soft hammer transient, and natural decay."""
+    n = max(1, int(dur_sec * sr))
+    t = np.linspace(0.0, dur_sec, n, endpoint=False, dtype=np.float32)
+    attack = 1.0 - np.exp(-t * 140.0)
+    decay_rate = 1.15 + (freq / 440.0) * 0.95
+    env_body = attack * np.exp(-t * decay_rate)
+    env_harm = attack * np.exp(-t * (decay_rate * 2.1 + 1.4))
+    # Subtle string unison detune + soft hammer warmth (no harsh buzzing highs)
+    core = (
+        0.52 * np.sin(2.0 * np.pi * freq * t)
+        + 0.24 * np.sin(2.0 * np.pi * (freq * 1.0014) * t)
+        + 0.24 * np.sin(2.0 * np.pi * (freq * 0.9986) * t)
+    )
+    overtones = (
+        0.26 * np.sin(2.0 * np.pi * (freq * 2.0) * t)
+        + 0.09 * np.sin(2.0 * np.pi * (freq * 3.0) * t)
+        + 0.03 * np.sin(2.0 * np.pi * (freq * 4.0) * t)
+    )
+    hammer = 0.07 * np.exp(-t * 180.0) * np.sin(2.0 * np.pi * min(1800.0, freq * 2.5) * t)
+    fade_out = min(n, int(0.06 * sr))
+    sig = (core * env_body + overtones * env_harm + hammer) * velocity
+    if fade_out > 0:
+        sig[-fade_out:] *= np.linspace(1.0, 0.0, fade_out, dtype=np.float32)
+    return sig
+
+
+def _warm_string_pad(freqs: list[float], dur_sec: float, sr: int, rng: np.random.Generator) -> np.ndarray:
+    """Lush detuned stereo orchestral string/synth chord swell (2, N)."""
+    n = max(1, int(dur_sec * sr))
+    t = np.linspace(0.0, dur_sec, n, endpoint=False, dtype=np.float32)
+    stereo = np.zeros((2, n), dtype=np.float32)
+    atk_s = min(0.65, dur_sec * 0.28)
+    rel_s = min(0.85, dur_sec * 0.30)
+    env = np.ones(n, dtype=np.float32)
+    atk_n = max(1, int(atk_s * sr))
+    rel_n = max(1, int(rel_s * sr))
+    env[:atk_n] = np.linspace(0.0, 1.0, atk_n, dtype=np.float32) ** 1.4
+    env[-rel_n:] *= np.linspace(1.0, 0.0, rel_n, dtype=np.float32) ** 1.3
+
+    for f in freqs:
+        for detune, pan, ph_off in ((0.9965, -0.58, 0.0), (1.0, 0.0, 1.1), (1.0036, 0.58, 2.3)):
+            ph = float(rng.uniform(0.0, math.tau)) + ph_off
+            df = f * detune
+            # Smooth cello/string tone using rolled-off harmonics + slow vibrato
+            vib = 1.0 + 0.0022 * np.sin(2.0 * np.pi * 4.8 * t + ph_off)
+            tone = (
+                0.62 * np.sin(2.0 * np.pi * df * vib * t + ph)
+                + 0.24 * np.sin(2.0 * np.pi * (df * 2.0) * vib * t + ph)
+                + 0.10 * np.sin(2.0 * np.pi * (df * 3.0) * t + ph)
+                + 0.04 * np.sin(2.0 * np.pi * (df * 4.0) * t + ph)
+            )
+            _mix_stereo(stereo, 0, tone * env, gain=0.22 / max(1, len(freqs)), pan=pan)
+    return stereo
+
+
+def _sub_kick(sr: int, dur_sec: float = 0.42, f_start: float = 148.0, f_end: float = 42.0, drive: float = 1.8) -> np.ndarray:
+    """Punchy cinema / 808 kick with sweeping downward pitch envelope and soft saturation."""
+    n = max(1, int(dur_sec * sr))
+    t = np.linspace(0.0, dur_sec, n, endpoint=False, dtype=np.float32)
+    freq_env = f_end + (f_start - f_end) * np.exp(-t * 36.0)
+    phase = np.cumsum(2.0 * np.pi * freq_env / sr)
+    amp = np.exp(-t * 7.5) * (1.0 - np.exp(-t * 450.0))
+    click = 0.24 * np.exp(-t * 240.0) * np.sin(2.0 * np.pi * 920.0 * t)
+    body = np.tanh((np.sin(phase) * amp + click) * drive) / math.tanh(drive)
+    fade = min(n, int(0.03 * sr))
+    if fade > 0:
+        body[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+    return body.astype(np.float32)
+
+
+def _cinematic_boom(sr: int, dur_sec: float = 1.9) -> np.ndarray:
+    """Deep movie-trailer sub impact boom for major scene turns and breakthroughs."""
+    n = max(1, int(dur_sec * sr))
+    t = np.linspace(0.0, dur_sec, n, endpoint=False, dtype=np.float32)
+    freq_env = 32.0 + 72.0 * np.exp(-t * 9.0)
+    phase = np.cumsum(2.0 * np.pi * freq_env / sr)
+    sub = np.sin(phase) * np.exp(-t * 2.1) * (1.0 - np.exp(-t * 160.0))
+    punch = 0.35 * np.exp(-t * 18.0) * np.sin(2.0 * np.pi * 95.0 * t)
+    return np.tanh((sub + punch) * 1.4).astype(np.float32)
+
+
+def _riser_whoosh(dur_sec: float, sr: int, rng: np.random.Generator) -> np.ndarray:
+    """Swelling airy riser whoosh leading cleanly into a cut/drop."""
+    n = max(1, int(dur_sec * sr))
+    t = np.linspace(0.0, 1.0, n, endpoint=False, dtype=np.float32)
+    noise = rng.standard_normal(n).astype(np.float32)
+    smooth = np.convolve(noise, np.ones(16, dtype=np.float32) / 16.0, mode="same")
+    sweep = np.sin(2.0 * np.pi * (85.0 + 340.0 * (t ** 2.4)) * np.linspace(0.0, dur_sec, n, dtype=np.float32))
+    env = (t ** 2.6) * np.minimum(1.0, (1.0 - t) / 0.04)
+    return ((smooth * 0.45 + sweep * 0.25) * env).astype(np.float32)
+
+
+def _snare_or_hat(sr: int, rng: np.random.Generator, is_hat: bool = True) -> np.ndarray:
+    """Clean brushed hi-hat or soft cinematic clap/snare hit."""
+    dur = 0.075 if is_hat else 0.19
+    n = max(1, int(dur * sr))
+    t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
+    noise = rng.standard_normal(n).astype(np.float32)
+    # Simple 1-pole high-pass difference for airy shimmer
+    hp = np.diff(noise, prepend=noise[0]) * 0.55
+    if is_hat:
+        return (hp * np.exp(-t * 58.0) * 0.35).astype(np.float32)
+    body = 0.32 * np.exp(-t * 28.0) * np.sin(2.0 * np.pi * (195.0 - 75.0 * t * 4.0) * t)
+    snare = hp * np.exp(-t * 19.0) * 0.50 + body
+    return snare.astype(np.float32)
+
+
+def _stereo_hall_reverb(stereo: np.ndarray, sr: int, wet: float = 0.34) -> np.ndarray:
+    """Multi-tap warm stereo cathedral/hall reverb using pure NumPy vector delays."""
+    n = stereo.shape[1]
+    wet_buf = np.zeros_like(stereo)
+    taps_l = [(0.023, 0.34), (0.041, 0.27), (0.067, 0.21), (0.103, 0.16), (0.157, 0.11), (0.229, 0.07)]
+    taps_r = [(0.029, 0.34), (0.047, 0.27), (0.073, 0.21), (0.113, 0.16), (0.167, 0.11), (0.241, 0.07)]
+    for (dl, gl), (dr, gr) in zip(taps_l, taps_r):
+        sl = int(dl * sr)
+        sr_d = int(dr * sr)
+        if 0 < sl < n:
+            wet_buf[0, sl:] += stereo[0, :-sl] * gl + stereo[1, :-sl] * (gl * 0.35)
+        if 0 < sr_d < n:
+            wet_buf[1, sr_d:] += stereo[1, :-sr_d] * gr + stereo[0, :-sr_d] * (gr * 0.35)
+
+    # Warm high-frequency damping on the reverb tail so reflections sound lush, never metallic
+    damp = np.ones(9, dtype=np.float32) / 9.0
+    wet_buf[0] = np.convolve(wet_buf[0], damp, mode="same")
+    wet_buf[1] = np.convolve(wet_buf[1], damp, mode="same")
+    return stereo * (1.0 - wet * 0.35) + wet_buf * wet
+
+
 def synthesize_ambient_wav(
     out_wav: Path,
     duration_sec: float,
@@ -1718,106 +1867,235 @@ def synthesize_ambient_wav(
     rich_pulse: bool = False,
     music_style: str = "auto",
     has_rain: bool = False,
+    stereo: bool = False,
+    scene_cues: list[dict[str, Any]] | None = None,
 ) -> None:
-    """Synthesize distinct background music tracks (sad_piano, tension_tick, dark_pulse, uplifting_dawn, drone)."""
+    """Compose stereo/mono multi-track cinema score with chord progressions, felt piano, strings, 808s, and hall reverb."""
     n_samples = max(1, int(duration_sec * sample_rate))
-    t = np.linspace(0.0, duration_sec, n_samples, endpoint=False, dtype=np.float32)
+    rng = np.random.default_rng(1337)
+    buf = np.zeros((2, n_samples), dtype=np.float32)
 
     style = music_style
     if style == "auto":
         style = "dark_pulse" if rich_pulse else "drone"
 
+    cues = scene_cues or []
+
+    def _add_chord_prog(bars: list[tuple[list[float], list[float], list[float]]], bar_dur: float, start_s: float = 0.0, end_s: float = duration_sec, intensity: float = 1.0, arp_rate: float = 0.5, add_drums: bool = False) -> None:
+        bar_idx = 0
+        cur = start_s
+        while cur < end_s - 0.15:
+            b_end = min(end_s, cur + bar_dur)
+            dur = b_end - cur
+            bass_freqs, pad_freqs, arp_freqs = bars[bar_idx % len(bars)]
+
+            # Lush string/cello pad per bar
+            pad = _warm_string_pad(pad_freqs, dur + 0.35, sample_rate, rng)
+            s_i = int(cur * sample_rate)
+            e_i = min(n_samples, s_i + pad.shape[1])
+            buf[:, s_i:e_i] += pad[:, : e_i - s_i] * (0.52 * intensity)
+
+            # Deep bass piano / cello root on bar downbeat
+            for bf in bass_freqs:
+                root_note = _felt_piano_note(bf, min(3.4, dur + 0.8), sample_rate, velocity=0.90 * intensity)
+                _mix_stereo(buf, s_i, root_note, gain=0.45, pan=-0.12)
+
+            # Expressive human-timed upper piano motif / arpeggio
+            nt = cur
+            step_idx = 0
+            while nt < b_end - 0.08:
+                nf = arp_freqs[step_idx % len(arp_freqs)]
+                jitter = float(rng.uniform(-0.008, 0.008))
+                n_start = max(0, int((nt + jitter) * sample_rate))
+                vel = (0.68 + 0.22 * math.sin(step_idx * 0.9)) * intensity
+                note = _felt_piano_note(nf, min(2.4, arp_rate * 2.8), sample_rate, velocity=vel)
+                pan_pos = -0.25 + 0.50 * ((step_idx % 4) / 3.0)
+                _mix_stereo(buf, n_start, note, gain=0.42, pan=pan_pos)
+                nt += arp_rate
+                step_idx += 1
+
+            # Modern punchy cinema beat when intensity calls for it
+            if add_drums:
+                beat_step = bar_dur / 4.0
+                for b in range(4):
+                    bt = cur + b * beat_step
+                    if bt >= b_end:
+                        break
+                    bi = int(bt * sample_rate)
+                    if b in (0, 2):
+                        _mix_stereo(buf, bi, _sub_kick(sample_rate, f_start=145.0, f_end=42.0), gain=0.58 * intensity, pan=0.0)
+                    else:
+                        _mix_stereo(buf, bi, _snare_or_hat(sample_rate, rng, is_hat=False), gain=0.38 * intensity, pan=0.05)
+                    # Subtle offbeat shaker / hat
+                    hi = int((bt + beat_step * 0.5) * sample_rate)
+                    _mix_stereo(buf, hi, _snare_or_hat(sample_rate, rng, is_hat=True), gain=0.22 * intensity, pan=-0.18 if b % 2 else 0.18)
+
+            cur += bar_dur
+            bar_idx += 1
+
+    # Chord voicings: (bass roots, warm string triad/7th, expressive piano melody notes)
+    minor_ache = [
+        ([110.0], [220.0, 261.63, 329.63, 493.88], [329.63, 440.0, 493.88, 523.25]),  # Am9
+        ([87.31], [174.61, 220.0, 261.63, 329.63], [261.63, 329.63, 440.0, 392.00]),  # Fmaj7
+        ([146.83], [146.83, 220.0, 261.63, 329.63], [329.63, 293.66, 261.63, 329.63]),  # Dm9
+        ([98.00], [196.00, 246.94, 293.66, 392.00], [293.66, 392.00, 440.00, 392.00]),  # G6
+    ]
+    heroic_rise = [
+        ([87.31], [174.61, 261.63, 329.63, 440.0], [440.0, 523.25, 659.25, 587.33]),  # Fmaj7 soaring
+        ([98.00], [196.00, 293.66, 392.00, 493.88], [392.0, 493.88, 587.33, 659.25]),  # G6 lift
+        ([110.0], [220.0, 329.63, 440.0, 523.25], [523.25, 659.25, 880.00, 783.99]),  # Am triumph
+        ([130.81], [261.63, 329.63, 392.00, 493.88], [523.25, 659.25, 783.99, 659.25]),  # Cmaj7
+    ]
+    dark_chase = [
+        ([65.41], [130.81, 196.00, 233.08, 311.13], [311.13, 293.66, 261.63, 392.00]),  # Cm7
+        ([103.83], [207.65, 261.63, 311.13, 392.00], [392.00, 311.13, 261.63, 311.13]),  # Abmaj7
+        ([77.78], [155.56, 233.08, 311.13, 392.00], [311.13, 392.00, 466.16, 392.00]),  # Ebmaj7
+        ([116.54], [233.08, 293.66, 349.23, 466.16], [349.23, 466.16, 523.25, 466.16]),  # Bb6
+    ]
+    dawn_bloom = [
+        ([130.81], [261.63, 329.63, 392.00, 493.88], [523.25, 659.25, 783.99, 659.25]),  # Cmaj7
+        ([123.47], [246.94, 293.66, 392.00, 493.88], [493.88, 587.33, 783.99, 587.33]),  # G/B
+        ([110.00], [220.00, 261.63, 329.63, 440.00], [440.00, 523.25, 659.25, 523.25]),  # Am7
+        ([87.31], [174.61, 220.00, 261.63, 392.00], [392.00, 440.00, 523.25, 659.25]),  # Fadd9
+    ]
+
     if style == "sad_piano":
-        # Melancholy A-minor / F / C / G piano-like plucked progression
-        notes = [220.0, 261.63, 329.63, 220.0, 174.61, 220.0, 261.63, 196.0]
-        step_dur = 0.75
-        sig = np.zeros(n_samples, dtype=np.float32)
-        for idx in range(int(duration_sec / step_dur) + 1):
-            t0 = idx * step_dur
-            s_idx = int(t0 * sample_rate)
-            if s_idx >= n_samples:
-                break
-            freq = notes[idx % len(notes)]
-            lt = t[s_idx:] - t0
-            env = np.exp(-lt * 2.4) * (1.0 - np.exp(-lt * 60.0))
-            tone = 0.55 * np.sin(2.0 * np.pi * freq * lt) + 0.20 * np.sin(4.0 * np.pi * freq * lt) + 0.25 * np.sin(np.pi * freq * lt)
-            sig[s_idx:] += tone * env * 0.55
+        _add_chord_prog(minor_ache, bar_dur=2.4, intensity=0.88, arp_rate=0.60, add_drums=False)
     elif style == "tension_tick":
-        # Clock tick every 0.5s + low suspense drone
-        sig = 0.28 * np.sin(2.0 * np.pi * 82.41 * t) + 0.16 * np.sin(2.0 * np.pi * 123.47 * t)
-        tick_phase = (t * 2.0) % 1.0
-        tick = np.exp(-tick_phase * 48.0) * np.sin(2.0 * np.pi * 1450.0 * t) * 0.42
-        sig = sig + tick
+        _add_chord_prog(dark_chase, bar_dur=2.0, intensity=0.85, arp_rate=0.50, add_drums=False)
+        # Tactile stereo ticking clock every 0.5s accelerating slightly in final third
+        tick_t = 0.0
+        step_t = 0.50
+        t_idx = 0
+        while tick_t < duration_sec:
+            pan = -0.35 if t_idx % 2 == 0 else 0.35
+            tt = np.linspace(0.0, 0.045, max(1, int(0.045 * sample_rate)), endpoint=False, dtype=np.float32)
+            freq_tk = 1650.0 if t_idx % 2 == 0 else 1280.0
+            tick_wav = np.exp(-tt * 95.0) * np.sin(2.0 * np.pi * freq_tk * tt) * 0.42
+            tick_wav += 0.25 * _snare_or_hat(sample_rate, rng, is_hat=True)[: tt.size]
+            _mix_stereo(buf, int(tick_t * sample_rate), tick_wav, gain=0.65, pan=pan)
+            tick_t += 0.333 if tick_t > duration_sec * 0.65 else step_t
+            t_idx += 1
     elif style == "heartbreak_comeback":
-        # Dynamic 2-act score: sparse minor piano heartbreak ache -> bass drop & triumphant victory chords
-        split_idx = int(n_samples * 0.48)
-        sig = np.zeros(n_samples, dtype=np.float32)
+        # Act-aware cinema scoring aligned precisely to story scene_cues when provided
+        turn_t = duration_sec * 0.38
+        climax_t = duration_sec * 0.56
+        outro_t = duration_sec
+        if cues:
+            for sc_c in cues:
+                act_s = sc_c.get("action", "")
+                em_s = sc_c.get("emotion", "")
+                if act_s in ("study", "sharpen") or sc_c.get("transition") == "blink":
+                    turn_t = min(turn_t, float(sc_c.get("start", turn_t)))
+                if act_s in ("breakthrough", "celebrate", "stand_tall") or em_s in ("determined", "winning"):
+                    climax_t = min(climax_t, float(sc_c.get("start", climax_t)))
+                if sc_c.get("is_quote"):
+                    outro_t = float(sc_c.get("start", outro_t))
 
-        # Act 1: Minor piano ache
-        minor_notes = [220.0, 261.63, 329.63, 196.0, 174.61, 220.0]
-        step_dur = 0.65
-        for idx in range(int(duration_sec / step_dur) + 1):
-            t0 = idx * step_dur
-            s_idx = int(t0 * sample_rate)
-            if s_idx >= split_idx:
-                break
-            freq = minor_notes[idx % len(minor_notes)]
-            lt = t[s_idx:split_idx] - t0
-            env = np.exp(-lt * 2.8) * (1.0 - np.exp(-lt * 55.0))
-            tone = 0.60 * np.sin(2.0 * np.pi * freq * lt) + 0.22 * np.sin(np.pi * freq * lt)
-            sig[s_idx:split_idx] += tone * env * 0.52
+        # Act 1: Rain-soaked heartbreak minor piano + warm sad cello + chest heartbeat
+        act1_end = max(1.5, min(turn_t, climax_t))
+        _add_chord_prog(minor_ache, bar_dur=2.2, start_s=0.0, end_s=act1_end + 0.3, intensity=1.04, arp_rate=0.52, add_drums=False)
+        hb_t = 0.0
+        while hb_t < act1_end - 0.3:
+            _mix_stereo(buf, int(hb_t * sample_rate), _sub_kick(sample_rate, 0.32, 84.0, 36.0, 1.5), gain=0.52, pan=0.0)
+            _mix_stereo(buf, int((hb_t + 0.24) * sample_rate), _sub_kick(sample_rate, 0.26, 72.0, 34.0, 1.3), gain=0.34, pan=0.0)
+            hb_t += 0.92
+        # Initial heartbreaking impact boom at 0.04s
+        _mix_stereo(buf, int(0.04 * sample_rate), _cinematic_boom(sample_rate, 1.6), gain=0.56, pan=0.0)
 
-        # Act 2: Heartbeat rise -> punchy triumph pulse + golden octave chords
-        if split_idx < n_samples:
-            t_act2 = t[split_idx:] - t[split_idx]
-            swell2 = np.linspace(0.65, 1.35, n_samples - split_idx, dtype=np.float32)
-            beat_phase = (t_act2 * 1.65) % 1.0
-            kick = np.exp(-beat_phase * 15.0) * np.sin(2.0 * np.pi * 58.0 * t_act2) * 0.62
-            chords = (
-                0.38 * np.sin(2.0 * np.pi * 130.81 * t_act2)
-                + 0.30 * np.sin(2.0 * np.pi * 196.00 * t_act2)
-                + 0.24 * np.sin(2.0 * np.pi * 261.63 * t_act2)
-                + 0.16 * np.sin(2.0 * np.pi * 392.00 * t_act2)
-            )
-            sig[split_idx:] = (chords + kick) * swell2
+        # Act 2 (Focus / Blink): Ticking ostinato + rising anticipation + whoosh into Breakthrough
+        if climax_t > act1_end + 0.4:
+            _add_chord_prog(dark_chase, bar_dur=1.8, start_s=act1_end, end_s=climax_t + 0.2, intensity=0.95, arp_rate=0.32, add_drums=False)
+            for k in range(int((climax_t - act1_end) / 0.45)):
+                _mix_stereo(buf, int((act1_end + k * 0.45) * sample_rate), _snare_or_hat(sample_rate, rng, is_hat=True), gain=0.28, pan=(-0.25 if k % 2 else 0.25))
+            # Airy riser sweeping right into Breakthrough
+            riser_len = min(1.8, climax_t - act1_end)
+            _mix_stereo(buf, int((climax_t - riser_len) * sample_rate), _riser_whoosh(riser_len, sample_rate, rng), gain=0.45, pan=0.0)
+
+        # Act 3 (Breakthrough / Winning): Sub-boom drop + soaring triumphant chords & 808 groove!
+        if outro_t > climax_t + 0.4:
+            _mix_stereo(buf, int(climax_t * sample_rate), _cinematic_boom(sample_rate, 2.2), gain=0.72, pan=0.0)
+            _add_chord_prog(heroic_rise, bar_dur=2.0, start_s=climax_t, end_s=outro_t, intensity=1.12, arp_rate=0.38, add_drums=True)
+
+        # Act 4 (Closing Quote Card): Soft final boom + resonant cathedral octave ring-out
+        if outro_t < duration_sec - 0.3:
+            oi = int(outro_t * sample_rate)
+            ring_dur = duration_sec - outro_t
+            _mix_stereo(buf, oi, _cinematic_boom(sample_rate, 1.4), gain=0.34, pan=0.0)
+            _mix_stereo(buf, oi, _felt_piano_note(220.0, ring_dur, sample_rate, 0.95), gain=0.52, pan=-0.1)
+            _mix_stereo(buf, oi, _felt_piano_note(440.0, ring_dur, sample_rate, 0.90), gain=0.48, pan=0.1)
+            _mix_stereo(buf, oi + int(0.18 * sample_rate), _felt_piano_note(659.25, ring_dur, sample_rate, 0.78), gain=0.40, pan=0.22)
     elif style == "uplifting_dawn":
-        # Warm swelling major/sus4 chord progression
-        swell = np.linspace(0.55, 1.35, n_samples, dtype=np.float32)
-        sig = (
-            0.40 * np.sin(2.0 * np.pi * 130.81 * t)
-            + 0.30 * np.sin(2.0 * np.pi * 196.00 * t)
-            + 0.22 * np.sin(2.0 * np.pi * 261.63 * t)
-            + 0.16 * np.sin(2.0 * np.pi * 329.63 * t)
-        ) * swell
+        # Swelling inspiring sunrise chords with soft victory groove on second half
+        mid = duration_sec * 0.45
+        _add_chord_prog(dawn_bloom, bar_dur=2.4, start_s=0.0, end_s=mid, intensity=0.80, arp_rate=0.55, add_drums=False)
+        _mix_stereo(buf, int(max(0.0, mid - 1.4) * sample_rate), _riser_whoosh(1.4, sample_rate, rng), gain=0.40, pan=0.0)
+        _mix_stereo(buf, int(mid * sample_rate), _cinematic_boom(sample_rate, 1.8), gain=0.55, pan=0.0)
+        _add_chord_prog(dawn_bloom, bar_dur=2.2, start_s=mid, end_s=duration_sec, intensity=1.08, arp_rate=0.42, add_drums=True)
+    elif style == "dark_pulse" or (style == "drone" and rich_pulse):
+        _add_chord_prog(dark_chase, bar_dur=2.0, intensity=1.0, arp_rate=0.42, add_drums=True)
     else:
-        lfo = 0.65 + 0.35 * np.sin(2.0 * np.pi * 0.22 * t)
-        sig = (
-            0.45 * np.sin(2.0 * np.pi * 110.0 * t)
-            + 0.30 * np.sin(2.0 * np.pi * 164.81 * t)
-            + 0.18 * np.sin(2.0 * np.pi * 220.0 * t)
-            + 0.10 * np.sin(2.0 * np.pi * 329.63 * t)
-        ) * lfo
-        if style == "dark_pulse" or rich_pulse:
-            beat_phase = (t * 1.25) % 1.0
-            kick = np.exp(-beat_phase * 14.0) * np.sin(2.0 * np.pi * 55.0 * t) * 0.55
-            swell = np.linspace(0.65, 1.35, n_samples, dtype=np.float32)
-            sig = (sig + kick) * swell
+        # Warm, clean underscore chord bed for narrated voiceovers (zero jarring beats)
+        _add_chord_prog(dawn_bloom, bar_dur=3.2, intensity=0.70, arp_rate=0.80, add_drums=False)
 
-    if has_rain:
-        rng = np.random.default_rng(42)
+    # Situational rainstorm ambience (active ONLY during scenes with weather=="rain" when cues present)
+    rain_windows: list[tuple[float, float]] = []
+    if cues:
+        for sc_c in cues:
+            if sc_c.get("weather") == "rain":
+                rain_windows.append((float(sc_c.get("start", 0.0)), float(sc_c.get("end", 0.0))))
+    elif has_rain:
+        rain_windows.append((0.0, duration_sec))
+
+    if rain_windows:
         white = rng.standard_normal(n_samples).astype(np.float32)
-        rain = np.convolve(white, np.ones(12, dtype=np.float32) / 12.0, mode="same")
-        sig = sig + rain * 0.18
+        white_r = rng.standard_normal(n_samples).astype(np.float32)
+        # Warm 2-pass filtered distant rain patter so emotion & piano always lead in front
+        rain_l = np.convolve(white, np.ones(26, dtype=np.float32) / 26.0, mode="same")
+        rain_l = np.convolve(rain_l, np.ones(12, dtype=np.float32) / 12.0, mode="same")
+        rain_l = rain_l - np.convolve(rain_l, np.ones(140, dtype=np.float32) / 140.0, mode="same")
+        rain_r = np.convolve(white_r, np.ones(26, dtype=np.float32) / 26.0, mode="same")
+        rain_r = np.convolve(rain_r, np.ones(12, dtype=np.float32) / 12.0, mode="same")
+        rain_r = rain_r - np.convolve(rain_r, np.ones(140, dtype=np.float32) / 140.0, mode="same")
+        rain_mask = np.zeros(n_samples, dtype=np.float32)
+        fade_s = int(0.45 * sample_rate)
+        for rs, re in rain_windows:
+            i0 = max(0, int(rs * sample_rate))
+            i1 = min(n_samples, int(re * sample_rate))
+            if i1 > i0:
+                rain_mask[i0:i1] = 1.0
+                if i0 > 0 and i1 - i0 > fade_s:
+                    rain_mask[i0 : i0 + fade_s] = np.linspace(0.0, 1.0, fade_s, dtype=np.float32)
+                if i1 < n_samples and i1 - i0 > fade_s:
+                    rain_mask[i1 - fade_s : i1] = np.linspace(1.0, 0.0, fade_s, dtype=np.float32)
+        buf[0] += rain_l * rain_mask * 0.075
+        buf[1] += rain_r * rain_mask * 0.075
 
-    fade_len = min(n_samples // 4, int(0.8 * sample_rate))
+    # Lush hall reverb + gentle analog warmth saturation + clean normalization
+    buf = _stereo_hall_reverb(buf, sample_rate, wet=0.35 if style != "drone" else 0.25)
+
+    fade_len = min(n_samples // 4, int(0.55 * sample_rate))
     if fade_len > 0:
-        sig[:fade_len] *= np.linspace(0.0, 1.0, fade_len, dtype=np.float32)
-        sig[-fade_len:] *= np.linspace(1.0, 0.0, fade_len, dtype=np.float32)
+        buf[:, :fade_len] *= np.linspace(0.0, 1.0, fade_len, dtype=np.float32)
+        buf[:, -fade_len:] *= np.linspace(1.0, 0.0, fade_len, dtype=np.float32)
 
-    gain = 0.26 if (rich_pulse or style != "drone") else 0.11
-    pcm = np.clip(sig * gain * 32767.0, -32767, 32767).astype(np.int16)
+    buf = np.tanh(buf * 1.15)
+    peak = float(np.max(np.abs(buf)))
+    target_peak = 0.84 if (rich_pulse or style != "drone") else 0.52
+    if peak > 1e-5:
+        buf = buf * (target_peak / peak)
+
+    if stereo:
+        interleaved = np.column_stack((buf[0], buf[1]))
+        pcm = np.clip(interleaved * 32767.0, -32767, 32767).astype(np.int16)
+        n_ch = 2
+    else:
+        mono = (buf[0] + buf[1]) * 0.5
+        pcm = np.clip(mono * 32767.0, -32767, 32767).astype(np.int16)
+        n_ch = 1
+
     with wave.open(str(out_wav), "wb") as wf:
-        wf.setnchannels(1)
+        wf.setnchannels(n_ch)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
         wf.writeframes(pcm.tobytes())
@@ -1871,14 +2149,34 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
         if total_dur >= 59.5:
             raise ValueError(f"Story '{story.id}' duration {total_dur:.1f}s exceeds YouTube Shorts 60s limit.")
 
+        scene_cues: list[dict[str, Any]] = []
+        t_acc = 0.0
+        for sc, dur in zip(story.scenes, scene_durations):
+            scene_cues.append(
+                {
+                    "start": t_acc,
+                    "end": t_acc + dur,
+                    "action": sc.action,
+                    "emotion": sc.hero_emotion,
+                    "prop": sc.prop,
+                    "weather": sc.weather,
+                    "transition": sc.transition,
+                    "is_quote": bool(sc.quote_card),
+                }
+            )
+            t_acc += dur
+
         ambient_wav = tmp_dir / "ambient.wav"
         has_rain = any(sc.weather == "rain" for sc in story.scenes)
         synthesize_ambient_wav(
             ambient_wav,
             total_dur,
+            sample_rate=44100,
             rich_pulse=is_visual_only,
             music_style=story.music_style,
             has_rain=has_rain,
+            stereo=True,
+            scene_cues=scene_cues,
         )
         mixed_wav = tmp_dir / "mixed.wav"
 
@@ -1909,7 +2207,7 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
                     "-i",
                     str(ambient_wav),
                     "-filter_complex",
-                    "[0:a]volume=1.0[v];[1:a]volume=0.35[a];[v][a]amix=inputs=2:duration=first:normalize=0[out]",
+                    "[0:a]volume=1.0,pan=stereo|c0=c0|c1=c0[v];[1:a]volume=0.26[a];[v][a]amix=inputs=2:duration=first:normalize=0[out]",
                     "-map",
                     "[out]",
                     "-ar",
@@ -1952,7 +2250,7 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
             "-c:a",
             "aac",
             "-b:a",
-            "160k",
+            "192k",
             "-shortest",
             "-movflags",
             "+faststart",

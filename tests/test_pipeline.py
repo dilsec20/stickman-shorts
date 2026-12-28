@@ -219,6 +219,29 @@ def test_synthesize_ambient_wav(tmp_path: Path):
         assert wf.getframerate() == 24000
         assert wf.getnframes() == 48000
 
+    stereo_wav = tmp_path / "cinema_stereo.wav"
+    cues = [
+        {"start": 0.0, "end": 2.5, "action": "kneel", "emotion": "heartbroken", "weather": "rain", "transition": "crossfade", "is_quote": False},
+        {"start": 2.5, "end": 5.0, "action": "study", "emotion": "focused", "weather": "none", "transition": "blink", "is_quote": False},
+        {"start": 5.0, "end": 8.0, "action": "celebrate", "emotion": "winning", "weather": "confetti", "transition": "crossfade", "is_quote": False},
+        {"start": 8.0, "end": 9.5, "action": "think", "emotion": "none", "weather": "none", "transition": "crossfade", "is_quote": True},
+    ]
+    synthesize_ambient_wav(
+        stereo_wav,
+        duration_sec=9.5,
+        sample_rate=44100,
+        rich_pulse=True,
+        music_style="heartbreak_comeback",
+        has_rain=True,
+        stereo=True,
+        scene_cues=cues,
+    )
+    assert stereo_wav.exists()
+    with wave.open(str(stereo_wav), "rb") as swf:
+        assert swf.getnchannels() == 2
+        assert swf.getframerate() == 44100
+        assert swf.getnframes() == int(9.5 * 44100)
+
 
 def test_story_selection_and_json_roundtrip(tmp_path: Path):
     sample = [
