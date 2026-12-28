@@ -17,8 +17,41 @@ from youtube_uploader import build_video_metadata
 
 
 def test_render_all_actions_and_props():
-    actions = ["walk", "run", "dig", "carry", "climb", "sharpen", "think", "breakthrough", "celebrate"]
-    props = ["rock_wall", "diamonds", "stairs", "mountain", "boulder", "shadow_self", "axe_tree", "seed_concrete", "hourglass", "summit"]
+    actions = [
+        "walk",
+        "run",
+        "dig",
+        "carry",
+        "climb",
+        "sharpen",
+        "think",
+        "bow",
+        "kneel",
+        "study",
+        "pull_blindfold",
+        "breakthrough",
+        "celebrate",
+        "stand_tall",
+        "fall",
+    ]
+    props = [
+        "rock_wall",
+        "diamonds",
+        "stairs",
+        "mountain",
+        "boulder",
+        "shadow_self",
+        "axe_tree",
+        "seed_concrete",
+        "hourglass",
+        "summit",
+        "brick_wall",
+        "money_stairs",
+        "vip_door",
+        "blindfold_cliff",
+        "desk_books",
+        "sunbeam",
+    ]
     bg = build_background_cache("dark_gold")
     assert bg.size == (WIDTH, HEIGHT)
 
@@ -30,11 +63,43 @@ def test_render_all_actions_and_props():
             prop=prop,
             theme="dark_gold",
             second_character=(prop == "shadow_self"),
+            crowd_count=3 if prop == "blindfold_cliff" else 0,
+            label="DISCIPLINE" if idx % 2 == 0 else "",
+            speech_bubble="NEVER GIVE UP." if action == "bow" else "",
+            weather="rain" if idx % 3 == 0 else ("confetti" if action == "celebrate" else "none"),
         )
-        frame = render_scene_frame(bg, sc, hook="Never give up", scene_t=1.5, scene_duration=4.0)
+        frame = render_scene_frame(bg, sc, hook="Never give up", scene_t=1.5, scene_duration=4.0, watermark="@StickMindShorts")
         assert frame.size == (WIDTH, HEIGHT)
         assert frame.mode == "RGB"
         assert frame.getextrema() != ((0, 0), (0, 0), (0, 0))
+
+
+def test_render_split_screen_and_visual_mode(tmp_path: Path):
+    bg = build_background_cache("storm_blue")
+    sc = SceneSpec(
+        action="climb",
+        prop="brick_wall",
+        theme="storm_blue",
+        duration=4.5,
+        weather="rain",
+        split_screen={
+            "top_label": "SHORTCUT",
+            "top_action": "climb",
+            "top_prop": "money_stairs",
+            "top_hand_prop": "briefcase",
+            "top_color": "gray",
+            "bottom_label": "HARD WORK",
+            "bottom_action": "climb",
+            "bottom_prop": "brick_wall",
+            "bottom_color": "white",
+        },
+    )
+    frame = render_scene_frame(bg, sc, hook="", scene_t=2.0, scene_duration=4.5, watermark="@StickMindShorts")
+    assert frame.size == (WIDTH, HEIGHT)
+
+    wav_pulse = tmp_path / "pulse.wav"
+    synthesize_ambient_wav(wav_pulse, duration_sec=2.0, rich_pulse=True)
+    assert wav_pulse.exists() and wav_pulse.stat().st_size > 1000
 
 
 def test_synthesize_ambient_wav(tmp_path: Path):

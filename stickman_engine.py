@@ -1,4 +1,4 @@
-"""Programmatic 1080x1920 motivational stickman Shorts renderer using Pillow, NumPy, edge-tts, and FFmpeg."""
+"""Programmatic 1080x1920 cinematic stickman Shorts renderer (narrated & visual-only modes)."""
 
 from __future__ import annotations
 
@@ -22,61 +22,74 @@ FPS = 30
 
 THEMES: dict[str, dict[str, tuple[int, int, int]]] = {
     "dark_gold": {
-        "bg_top": (10, 12, 20),
-        "bg_bottom": (24, 20, 16),
-        "glow": (255, 196, 68),
-        "accent": (255, 208, 84),
-        "stick": (245, 245, 248),
-        "ground": (34, 34, 42),
+        "bg_top": (12, 14, 20),
+        "bg_bottom": (26, 23, 20),
+        "glow": (255, 198, 72),
+        "accent": (255, 210, 88),
+        "stick": (248, 250, 255),
+        "npc": (106, 114, 128),
+        "ground": (24, 26, 34),
     },
     "storm_blue": {
-        "bg_top": (8, 16, 32),
-        "bg_bottom": (16, 28, 48),
-        "glow": (88, 184, 255),
-        "accent": (120, 212, 255),
-        "stick": (240, 248, 255),
-        "ground": (24, 36, 56),
+        "bg_top": (10, 15, 26),
+        "bg_bottom": (18, 26, 42),
+        "glow": (96, 186, 255),
+        "accent": (126, 214, 255),
+        "stick": (246, 250, 255),
+        "npc": (98, 108, 124),
+        "ground": (20, 28, 42),
     },
     "ember_red": {
-        "bg_top": (20, 8, 12),
-        "bg_bottom": (36, 14, 16),
-        "glow": (255, 108, 64),
-        "accent": (255, 140, 82),
-        "stick": (250, 242, 240),
-        "ground": (42, 22, 24),
+        "bg_top": (18, 11, 14),
+        "bg_bottom": (32, 16, 18),
+        "glow": (255, 92, 68),
+        "accent": (255, 120, 82),
+        "stick": (250, 246, 246),
+        "npc": (104, 100, 110),
+        "ground": (30, 18, 22),
     },
     "dawn_amber": {
-        "bg_top": (18, 22, 40),
-        "bg_bottom": (56, 34, 26),
-        "glow": (255, 182, 92),
-        "accent": (255, 214, 122),
-        "stick": (250, 248, 244),
-        "ground": (38, 28, 26),
+        "bg_top": (16, 19, 32),
+        "bg_bottom": (48, 32, 24),
+        "glow": (255, 188, 96),
+        "accent": (255, 216, 124),
+        "stick": (252, 250, 246),
+        "npc": (110, 114, 126),
+        "ground": (32, 26, 24),
     },
 }
 
 
 @dataclass
 class SceneSpec:
-    narration: str
+    narration: str = ""
     action: str = "walk"
     prop: str = "none"
     theme: str = "dark_gold"
     caption: str = ""
     min_duration: float = 3.2
+    duration: float = 4.2
     second_character: bool = False
+    crowd_count: int = 0
+    label: str = ""
+    speech_bubble: str = ""
+    weather: str = "none"
+    split_screen: dict[str, Any] | None = None
 
 
 @dataclass
 class StorySpec:
     id: str
     title: str
-    hook: str
-    description: str
-    tags: list[str]
-    scenes: list[SceneSpec]
+    hook: str = ""
+    description: str = ""
+    tags: list[str] = field(default_factory=lambda: ["motivation", "stickman", "shorts"])
+    scenes: list[SceneSpec] = field(default_factory=list)
     voice: str = "en-US-AndrewNeural"
     voice_rate: str = "+6%"
+    mode: str = "narrated"  # "narrated" or "visual"
+    watermark: str = "@StickMindShorts"
+    show_progress_bar: bool = False
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
@@ -116,6 +129,11 @@ def _lerp(a: float, b: float, t: float) -> float:
     return a + (b - a) * t
 
 
+def _ease_in_out(t: float) -> float:
+    t = _clamp(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
 def _clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 
@@ -125,28 +143,231 @@ def _joint(origin: tuple[float, float], angle_deg: float, length: float) -> tupl
     return (origin[0] + math.sin(rad) * length, origin[1] + math.cos(rad) * length)
 
 
-def build_background_cache(theme_name: str) -> Image.Image:
-    """Create a cached 1080x1920 vertical gradient + spotlight background."""
+def build_background_cache(theme_name: str, height: int = HEIGHT) -> Image.Image:
+    """Create a cached vertical gradient + spotlight background."""
     theme = THEMES.get(theme_name, THEMES["dark_gold"])
-    y = np.linspace(0.0, 1.0, HEIGHT, dtype=np.float32)[:, None]
+    y = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None]
     top = np.array(theme["bg_top"], dtype=np.float32)
     bot = np.array(theme["bg_bottom"], dtype=np.float32)
     grad = top * (1.0 - y[..., None]) + bot * y[..., None]
 
-    yy, xx = np.mgrid[0:HEIGHT, 0:WIDTH].astype(np.float32)
+    yy, xx = np.mgrid[0:height, 0:WIDTH].astype(np.float32)
     dx = (xx - WIDTH * 0.5) / (WIDTH * 0.55)
-    dy = (yy - HEIGHT * 0.44) / (HEIGHT * 0.34)
+    dy = (yy - height * 0.44) / (height * 0.36)
     dist2 = dx * dx + dy * dy
     spot = np.exp(-dist2 * 1.45)[..., None] * 0.24
     glow = np.array(theme["glow"], dtype=np.float32)
     img_arr = np.clip(grad + glow * spot, 0, 255)
 
-    # Subtle vignette for depth
     vx = (xx - WIDTH * 0.5) / (WIDTH * 0.6)
-    vy = (yy - HEIGHT * 0.5) / (HEIGHT * 0.6)
-    vig = np.clip(1.0 - 0.38 * (vx * vx + vy * vy), 0.45, 1.0)[..., None]
+    vy = (yy - height * 0.5) / (height * 0.6)
+    vig = np.clip(1.0 - 0.40 * (vx * vx + vy * vy), 0.42, 1.0)[..., None]
     img_arr = np.clip(img_arr * vig, 0, 255).astype(np.uint8)
     return Image.fromarray(img_arr, mode="RGB")
+
+
+def _compute_pose(action: str, t_sec: float, progress: float, scale: float, facing: int) -> dict[str, float]:
+    """Return joint angles and vertical bob for a given action."""
+    cycle = t_sec * 6.5
+    pose: dict[str, float] = {
+        "bob": 0.0,
+        "torso_lean": 8.0 * facing,
+        "head_tilt": 0.0,
+        "hip_l": 12.0,
+        "knee_l": 8.0,
+        "hip_r": -12.0,
+        "knee_r": 8.0,
+        "sh_l": -20.0,
+        "elb_l": -25.0,
+        "sh_r": 25.0,
+        "elb_r": -25.0,
+        "crouch": 0.0,
+    }
+
+    if action == "walk":
+        s = math.sin(cycle)
+        pose["bob"] = abs(math.cos(cycle)) * 8.0 * scale
+        pose["torso_lean"] = 10.0 * facing
+        pose["hip_l"] = 28.0 * s * facing
+        pose["knee_l"] = max(5.0, -28.0 * s) * facing
+        pose["hip_r"] = -28.0 * s * facing
+        pose["knee_r"] = max(5.0, 28.0 * s) * facing
+        pose["sh_l"] = -26.0 * s * facing
+        pose["elb_l"] = -22.0 * facing
+        pose["sh_r"] = 26.0 * s * facing
+        pose["elb_r"] = -22.0 * facing
+    elif action == "run":
+        c2 = t_sec * 11.8
+        s = math.sin(c2)
+        pose["bob"] = abs(math.cos(c2)) * 16.0 * scale
+        pose["torso_lean"] = 24.0 * facing
+        pose["hip_l"] = 50.0 * s * facing
+        pose["knee_l"] = (-52.0 if s > 0 else -14.0) * facing
+        pose["hip_r"] = -50.0 * s * facing
+        pose["knee_r"] = (-52.0 if s < 0 else -14.0) * facing
+        pose["sh_l"] = -48.0 * s * facing
+        pose["elb_l"] = 72.0 * facing
+        pose["sh_r"] = 48.0 * s * facing
+        pose["elb_r"] = 72.0 * facing
+    elif action == "dig":
+        swing = math.sin(t_sec * 5.4)
+        pose["bob"] = (1.0 - abs(swing)) * 8.0 * scale
+        pose["torso_lean"] = (22.0 + 18.0 * swing) * facing
+        pose["hip_l"] = 18.0 * facing
+        pose["knee_l"] = -18.0 * facing
+        pose["hip_r"] = -16.0 * facing
+        pose["knee_r"] = -8.0 * facing
+        pose["sh_r"] = (78.0 - 66.0 * swing) * facing
+        pose["elb_r"] = 28.0 * facing
+        pose["sh_l"] = (62.0 - 54.0 * swing) * facing
+        pose["elb_l"] = 34.0 * facing
+    elif action == "carry":
+        s = math.sin(t_sec * 4.5)
+        pose["bob"] = abs(math.cos(t_sec * 4.5)) * 7.0 * scale
+        pose["torso_lean"] = 32.0 * facing
+        pose["head_tilt"] = 14.0 * facing
+        pose["hip_l"] = 22.0 * s * facing
+        pose["knee_l"] = -20.0 * facing
+        pose["hip_r"] = -22.0 * s * facing
+        pose["knee_r"] = -15.0 * facing
+        pose["sh_l"] = 135.0 * facing
+        pose["elb_l"] = 35.0 * facing
+        pose["sh_r"] = 120.0 * facing
+        pose["elb_r"] = 45.0 * facing
+    elif action == "climb":
+        s = math.sin(t_sec * 5.8)
+        pose["bob"] = abs(s) * 10.0 * scale
+        pose["torso_lean"] = 26.0 * facing
+        pose["hip_l"] = (38.0 + 24.0 * s) * facing
+        pose["knee_l"] = -48.0 * facing
+        pose["hip_r"] = (38.0 - 24.0 * s) * facing
+        pose["knee_r"] = -48.0 * facing
+        pose["sh_l"] = (98.0 + 36.0 * s) * facing
+        pose["elb_l"] = 40.0 * facing
+        pose["sh_r"] = (98.0 - 36.0 * s) * facing
+        pose["elb_r"] = 40.0 * facing
+    elif action == "sharpen":
+        s = math.sin(t_sec * 7.2)
+        pose["torso_lean"] = 28.0 * facing
+        pose["crouch"] = 22.0 * scale
+        pose["hip_l"] = 42.0 * facing
+        pose["knee_l"] = -65.0 * facing
+        pose["hip_r"] = -22.0 * facing
+        pose["knee_r"] = -38.0 * facing
+        pose["sh_r"] = (58.0 + 18.0 * s) * facing
+        pose["elb_r"] = 45.0 * facing
+        pose["sh_l"] = 46.0 * facing
+        pose["elb_l"] = 52.0 * facing
+    elif action == "think":
+        pose["bob"] = math.sin(t_sec * 2.2) * 3.0 * scale
+        pose["torso_lean"] = 4.0 * facing
+        pose["head_tilt"] = 8.0 * facing
+        pose["hip_l"] = 10.0 * facing
+        pose["knee_l"] = -4.0 * facing
+        pose["hip_r"] = -10.0 * facing
+        pose["knee_r"] = -4.0 * facing
+        pose["sh_l"] = -14.0 * facing
+        pose["elb_l"] = 12.0 * facing
+        pose["sh_r"] = 48.0 * facing
+        pose["elb_r"] = 112.0 * facing
+    elif action == "bow":
+        pose["bob"] = math.sin(t_sec * 1.8) * 2.0 * scale
+        pose["torso_lean"] = 34.0 * facing
+        pose["head_tilt"] = 38.0 * facing
+        pose["hip_l"] = 10.0 * facing
+        pose["knee_l"] = -6.0 * facing
+        pose["hip_r"] = -10.0 * facing
+        pose["knee_r"] = -6.0 * facing
+        pose["sh_l"] = -12.0 * facing
+        pose["elb_l"] = -12.0 * facing
+        pose["sh_r"] = 10.0 * facing
+        pose["elb_r"] = -14.0 * facing
+    elif action == "kneel":
+        pose["bob"] = math.sin(t_sec * 2.0) * 2.0 * scale
+        pose["crouch"] = 58.0 * scale
+        pose["torso_lean"] = 22.0 * facing
+        pose["head_tilt"] = 28.0 * facing
+        pose["hip_l"] = 68.0 * facing
+        pose["knee_l"] = -125.0 * facing
+        pose["hip_r"] = -55.0 * facing
+        pose["knee_r"] = -95.0 * facing
+        pose["sh_l"] = 16.0 * facing
+        pose["elb_l"] = -38.0 * facing
+        pose["sh_r"] = 28.0 * facing
+        pose["elb_r"] = -42.0 * facing
+    elif action == "study":
+        pose["crouch"] = 40.0 * scale
+        pose["torso_lean"] = 36.0 * facing
+        pose["head_tilt"] = 26.0 * facing
+        pose["hip_l"] = 76.0 * facing
+        pose["knee_l"] = -88.0 * facing
+        pose["hip_r"] = 68.0 * facing
+        pose["knee_r"] = -84.0 * facing
+        pose["sh_l"] = 52.0 * facing
+        pose["elb_l"] = 34.0 * facing
+        pose["sh_r"] = (56.0 + math.sin(t_sec * 4.0) * 8.0) * facing
+        pose["elb_r"] = 38.0 * facing
+    elif action == "pull_blindfold":
+        pull = _ease_in_out(min(1.0, progress * 1.45))
+        pose["torso_lean"] = (6.0 - 8.0 * pull) * facing
+        pose["head_tilt"] = (-10.0 * pull) * facing
+        pose["sh_r"] = (85.0 + 55.0 * pull) * facing
+        pose["elb_r"] = (95.0 - 45.0 * pull) * facing
+        pose["sh_l"] = -20.0 * facing
+        pose["elb_l"] = -20.0 * facing
+    elif action == "breakthrough":
+        punch = min(1.0, progress * 1.4)
+        pose["torso_lean"] = (26.0 * punch) * facing
+        pose["hip_l"] = 34.0 * facing
+        pose["knee_l"] = -28.0 * facing
+        pose["hip_r"] = -28.0 * facing
+        pose["knee_r"] = -6.0 * facing
+        pose["sh_r"] = (98.0 * punch) * facing
+        pose["elb_r"] = 10.0 * facing
+        pose["sh_l"] = -36.0 * facing
+        pose["elb_l"] = -24.0 * facing
+    elif action in ("celebrate", "stand_tall"):
+        lift = 148.0 if action == "celebrate" else 22.0
+        pose["bob"] = abs(math.sin(t_sec * 3.6)) * (10.0 if action == "celebrate" else 2.5) * scale
+        pose["torso_lean"] = -4.0 * facing
+        pose["head_tilt"] = -8.0 * facing
+        pose["hip_l"] = 15.0 * facing
+        pose["knee_l"] = -6.0 * facing
+        pose["hip_r"] = -15.0 * facing
+        pose["knee_r"] = -6.0 * facing
+        pose["sh_l"] = lift + math.sin(t_sec * 4.5) * (8.0 if action == "celebrate" else 2.0)
+        pose["elb_l"] = 18.0
+        pose["sh_r"] = -lift - math.sin(t_sec * 4.5) * (8.0 if action == "celebrate" else 2.0)
+        pose["elb_r"] = -18.0
+    elif action == "fall":
+        drop = _ease_in_out(progress)
+        pose["crouch"] = 30.0 * drop * scale
+        pose["torso_lean"] = (15.0 + 42.0 * drop) * facing
+        pose["sh_l"] = (110.0 + 40.0 * drop) * facing
+        pose["sh_r"] = (-110.0 - 30.0 * drop) * facing
+
+    return pose
+
+
+def _draw_capsule_limb(
+    draw: ImageDraw.ImageDraw,
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    fill_color: tuple[int, int, int],
+    outline_color: tuple[int, int, int],
+    width: int,
+) -> None:
+    """Draw a smooth capsule-style stickman limb with thin dark contrast outline."""
+    outer_w = width + 5
+    r_out = outer_w * 0.5
+    r_in = width * 0.5
+    draw.line([p1, p2], fill=outline_color, width=outer_w)
+    draw.ellipse([p1[0] - r_out, p1[1] - r_out, p1[0] + r_out, p1[1] + r_out], fill=outline_color)
+    draw.ellipse([p2[0] - r_out, p2[1] - r_out, p2[0] + r_out, p2[1] + r_out], fill=outline_color)
+
+    draw.line([p1, p2], fill=fill_color, width=width)
+    draw.ellipse([p1[0] - r_in, p1[1] - r_in, p1[0] + r_in, p1[1] + r_in], fill=fill_color)
+    draw.ellipse([p2[0] - r_in, p2[1] - r_in, p2[0] + r_in, p2[1] + r_in], fill=fill_color)
 
 
 def _draw_stickman(
@@ -157,196 +378,71 @@ def _draw_stickman(
     t_sec: float,
     progress: float,
     scale: float = 1.0,
-    color: tuple[int, int, int] = (245, 245, 248),
-    accent: tuple[int, int, int] = (255, 208, 84),
+    color: tuple[int, int, int] = (248, 250, 255),
+    accent: tuple[int, int, int] = (255, 210, 88),
     facing: int = 1,
     prop_item: str = "none",
-) -> tuple[float, float]:
-    """Draw an articulated stickman and return (hand_x, hand_y) for prop/particle anchoring."""
-    line_w = max(5, int(11 * scale))
+    is_hero: bool = True,
+    blindfolded: bool = False,
+) -> tuple[float, float, float, float]:
+    """Draw an articulated faceless stickman. Returns (hand_x, hand_y, head_x, head_y)."""
+    limb_w = max(8, int(16 * scale))
+    torso_w = max(11, int(21 * scale))
     head_r = 34 * scale
-    torso_len = 112 * scale
-    upper_arm = 58 * scale
-    forearm = 52 * scale
-    thigh = 72 * scale
-    shin = 68 * scale
+    torso_len = 104 * scale
+    upper_arm = 54 * scale
+    forearm = 50 * scale
+    thigh = 68 * scale
+    shin = 64 * scale
 
-    cycle = t_sec * 6.5
-    bob = 0.0
-    torso_lean = 8.0 * facing
-    hip_l = 12.0
-    knee_l = 10.0
-    hip_r = -12.0
-    knee_r = 10.0
-    sh_l = -20.0
-    elb_l = -25.0
-    sh_r = 25.0
-    elb_r = -25.0
+    pose = _compute_pose(action, t_sec, progress, scale, facing)
+    pelvis = (base_x, ground_y - (thigh + shin) * 0.91 - pose["bob"] + pose["crouch"])
 
-    if action == "walk":
-        s = math.sin(cycle)
-        bob = abs(math.cos(cycle)) * 8.0 * scale
-        torso_lean = 10.0 * facing
-        hip_l = 28.0 * s * facing
-        knee_l = max(5.0, -28.0 * s) * facing
-        hip_r = -28.0 * s * facing
-        knee_r = max(5.0, 28.0 * s) * facing
-        sh_l = -26.0 * s * facing
-        elb_l = -22.0 * facing
-        sh_r = 26.0 * s * facing
-        elb_r = -22.0 * facing
-    elif action == "run":
-        c2 = t_sec * 11.5
-        s = math.sin(c2)
-        bob = abs(math.cos(c2)) * 16.0 * scale
-        torso_lean = 22.0 * facing
-        hip_l = 48.0 * s * facing
-        knee_l = (-48.0 if s > 0 else -15.0) * facing
-        hip_r = -48.0 * s * facing
-        knee_r = (-48.0 if s < 0 else -15.0) * facing
-        sh_l = -45.0 * s * facing
-        elb_l = 70.0 * facing
-        sh_r = 45.0 * s * facing
-        elb_r = 70.0 * facing
-    elif action == "dig":
-        swing = math.sin(t_sec * 5.2)
-        bob = (1.0 - abs(swing)) * 8.0 * scale
-        torso_lean = (22.0 + 18.0 * swing) * facing
-        hip_l = 18.0 * facing
-        knee_l = -18.0 * facing
-        hip_r = -16.0 * facing
-        knee_r = -8.0 * facing
-        sh_r = (75.0 - 65.0 * swing) * facing
-        elb_r = 30.0 * facing
-        sh_l = (60.0 - 55.0 * swing) * facing
-        elb_l = 35.0 * facing
-    elif action == "carry":
-        s = math.sin(t_sec * 4.5)
-        bob = abs(math.cos(t_sec * 4.5)) * 7.0 * scale
-        torso_lean = 32.0 * facing
-        hip_l = 22.0 * s * facing
-        knee_l = -20.0 * facing
-        hip_r = -22.0 * s * facing
-        knee_r = -15.0 * facing
-        sh_l = 135.0 * facing
-        elb_l = 35.0 * facing
-        sh_r = 120.0 * facing
-        elb_r = 45.0 * facing
-    elif action == "climb":
-        s = math.sin(t_sec * 5.5)
-        bob = abs(s) * 10.0 * scale
-        torso_lean = 26.0 * facing
-        hip_l = (35.0 + 25.0 * s) * facing
-        knee_l = -45.0 * facing
-        hip_r = (35.0 - 25.0 * s) * facing
-        knee_r = -45.0 * facing
-        sh_l = (95.0 + 35.0 * s) * facing
-        elb_l = 40.0 * facing
-        sh_r = (95.0 - 35.0 * s) * facing
-        elb_r = 40.0 * facing
-    elif action == "sharpen":
-        s = math.sin(t_sec * 7.0)
-        torso_lean = 28.0 * facing
-        hip_l = 38.0 * facing
-        knee_l = -60.0 * facing
-        hip_r = -20.0 * facing
-        knee_r = -35.0 * facing
-        sh_r = (58.0 + 18.0 * s) * facing
-        elb_r = 45.0 * facing
-        sh_l = 46.0 * facing
-        elb_l = 52.0 * facing
-    elif action == "think":
-        bob = math.sin(t_sec * 2.2) * 3.0 * scale
-        torso_lean = 4.0 * facing
-        hip_l = 10.0 * facing
-        knee_l = -4.0 * facing
-        hip_r = -10.0 * facing
-        knee_r = -4.0 * facing
-        sh_l = -14.0 * facing
-        elb_l = 12.0 * facing
-        sh_r = 48.0 * facing
-        elb_r = 110.0 * facing
-    elif action == "breakthrough":
-        punch = min(1.0, progress * 1.4)
-        torso_lean = (24.0 * punch) * facing
-        hip_l = 32.0 * facing
-        knee_l = -26.0 * facing
-        hip_r = -28.0 * facing
-        knee_r = -6.0 * facing
-        sh_r = (95.0 * punch) * facing
-        elb_r = 12.0 * facing
-        sh_l = -35.0 * facing
-        elb_l = -25.0 * facing
-    elif action == "celebrate":
-        bob = abs(math.sin(t_sec * 4.0)) * 12.0 * scale
-        torso_lean = -4.0 * facing
-        hip_l = 16.0 * facing
-        knee_l = -8.0 * facing
-        hip_r = -16.0 * facing
-        knee_r = -8.0 * facing
-        sh_l = 148.0 + math.sin(t_sec * 5.0) * 10.0
-        elb_l = 18.0
-        sh_r = -148.0 - math.sin(t_sec * 5.0) * 10.0
-        elb_r = -18.0
+    l_knee = _joint(pelvis, pose["hip_l"], thigh)
+    l_foot = _joint(l_knee, pose["hip_l"] + pose["knee_l"], shin)
+    r_knee = _joint(pelvis, pose["hip_r"], thigh)
+    r_foot = _joint(r_knee, pose["hip_r"] + pose["knee_r"], shin)
 
-    # Pelvis position anchored above ground
-    pelvis = (base_x, ground_y - (thigh + shin) * 0.92 - bob)
+    neck = _joint(pelvis, 180.0 - pose["torso_lean"], torso_len)
+    head_center = _joint(neck, 180.0 - pose["torso_lean"] * 0.55 - pose["head_tilt"], head_r * 1.12)
 
-    # Legs
-    l_knee = _joint(pelvis, hip_l, thigh)
-    l_foot = _joint(l_knee, hip_l + knee_l, shin)
-    r_knee = _joint(pelvis, hip_r, thigh)
-    r_foot = _joint(r_knee, hip_r + knee_r, shin)
+    l_elb = _joint(neck, pose["sh_l"], upper_arm)
+    l_hand = _joint(l_elb, pose["sh_l"] + pose["elb_l"], forearm)
+    r_elb = _joint(neck, pose["sh_r"], upper_arm)
+    r_hand = _joint(r_elb, pose["sh_r"] + pose["elb_r"], forearm)
 
-    # Torso & head (angle 0 is down, so 180 is straight up)
-    neck = _joint(pelvis, 180.0 - torso_lean, torso_len)
-    head_center = _joint(neck, 180.0 - torso_lean * 0.6, head_r * 1.15)
+    outline = (14, 16, 22)
 
-    # Arms
-    l_elb = _joint(neck, sh_l, upper_arm)
-    l_hand = _joint(l_elb, sh_l + elb_l, forearm)
-    r_elb = _joint(neck, sh_r, upper_arm)
-    r_hand = _joint(r_elb, sh_r + elb_r, forearm)
-
-    # Draw shadow on ground
-    shadow_w = 56 * scale
-    draw.ellipse(
-        [base_x - shadow_w, ground_y - 10, base_x + shadow_w, ground_y + 12],
-        fill=(10, 10, 14),
-    )
-
-    # Optional shadow-self behind main character
-    if prop_item == "shadow_self":
-        ox = -135 * scale
-        draw.line([pelvis[0] + ox, pelvis[1], neck[0] + ox, neck[1]], fill=(80, 95, 130), width=line_w)
+    # Ground shadow + subtle hero aura behind head/torso
+    shadow_w = 58 * scale
+    draw.ellipse([base_x - shadow_w, ground_y - 10, base_x + shadow_w, ground_y + 12], fill=(8, 10, 14))
+    if is_hero:
+        aura_r = 88 * scale
         draw.ellipse(
-            [
-                head_center[0] + ox - head_r,
-                head_center[1] - head_r,
-                head_center[0] + ox + head_r,
-                head_center[1] + head_r,
-            ],
-            outline=(80, 95, 130),
-            width=max(4, line_w - 2),
+            [head_center[0] - aura_r, head_center[1] - aura_r, head_center[0] + aura_r, head_center[1] + aura_r],
+            outline=(accent[0] // 3, accent[1] // 3, accent[2] // 3),
+            width=max(2, int(4 * scale)),
         )
 
-    # Draw limbs
-    for p1, p2 in [
-        (pelvis, l_knee),
-        (l_knee, l_foot),
-        (pelvis, r_knee),
-        (r_knee, r_foot),
-        (pelvis, neck),
-        (neck, l_elb),
-        (l_elb, l_hand),
-        (neck, r_elb),
-        (r_elb, r_hand),
-    ]:
-        draw.line([p1, p2], fill=color, width=line_w, joint="curve")
-        jr = line_w * 0.48
-        draw.ellipse([p1[0] - jr, p1[1] - jr, p1[0] + jr, p1[1] + jr], fill=color)
+    # Back limbs -> torso -> head -> front limbs
+    for p1, p2 in [(pelvis, l_knee), (l_knee, l_foot), (neck, l_elb), (l_elb, l_hand)]:
+        _draw_capsule_limb(draw, p1, p2, color, outline, limb_w)
 
-    # Head with subtle rim highlight
+    _draw_capsule_limb(draw, pelvis, neck, color, outline, torso_w)
+
+    for p1, p2 in [(pelvis, r_knee), (r_knee, r_foot), (neck, r_elb), (r_elb, r_hand)]:
+        _draw_capsule_limb(draw, p1, p2, color, outline, limb_w)
+
+    # Head
+    draw.ellipse(
+        [
+            head_center[0] - head_r - 3,
+            head_center[1] - head_r - 3,
+            head_center[0] + head_r + 3,
+            head_center[1] + head_r + 3,
+        ],
+        fill=outline,
+    )
     draw.ellipse(
         [
             head_center[0] - head_r,
@@ -355,26 +451,49 @@ def _draw_stickman(
             head_center[1] + head_r,
         ],
         fill=color,
-        outline=accent,
-        width=3,
+        outline=accent if is_hero else (75, 82, 96),
+        width=max(2, int(3 * scale)),
     )
 
-    # Props attached to hands / back
+    if blindfolded:
+        by = head_center[1] - head_r * 0.1
+        draw.rectangle(
+            [head_center[0] - head_r - 2, by - 9 * scale, head_center[0] + head_r + 2, by + 9 * scale],
+            fill=(230, 56, 68),
+            outline=(20, 12, 16),
+            width=2,
+        )
+    elif action == "pull_blindfold" and progress < 0.65:
+        off = progress * 48 * scale
+        draw.line(
+            [
+                (head_center[0] - head_r, head_center[1] + off),
+                (r_hand[0], r_hand[1]),
+            ],
+            fill=(230, 56, 68),
+            width=max(6, int(10 * scale)),
+        )
+
+    # Hand-held props
     if prop_item in ("rock_wall", "diamonds") or action == "dig":
-        # Pickaxe in hands
         handle_end = (r_hand[0] + 68 * facing * scale, r_hand[1] - 32 * scale)
         draw.line([l_hand, r_hand, handle_end], fill=(185, 145, 96), width=max(5, int(7 * scale)))
         blade_top = (handle_end[0] - 12 * facing * scale, handle_end[1] - 28 * scale)
         blade_bot = (handle_end[0] + 18 * facing * scale, handle_end[1] + 24 * scale)
-        draw.line([blade_top, blade_bot], fill=(210, 222, 238), width=max(6, int(9 * scale)))
-        return handle_end
+        draw.line([blade_top, blade_bot], fill=(215, 228, 245), width=max(6, int(9 * scale)))
+        return handle_end[0], handle_end[1], head_center[0], head_center[1]
 
     if prop_item == "boulder" or action == "carry":
         bx = neck[0] - 18 * facing * scale
         by = neck[1] - 58 * scale
         br = 68 * scale
         draw.ellipse([bx - br, by - br, bx + br, by + br], fill=(64, 68, 82), outline=accent, width=4)
-        return (bx, by)
+        return bx, by, head_center[0], head_center[1]
+
+    if prop_item == "briefcase":
+        cx, cy = r_hand[0] + 8 * scale, r_hand[1] + 18 * scale
+        draw.rectangle([cx - 24 * scale, cy - 16 * scale, cx + 24 * scale, cy + 16 * scale], fill=(42, 160, 96), outline=(210, 255, 225), width=2)
+        return cx, cy, head_center[0], head_center[1]
 
     if prop_item == "axe_tree" or action == "sharpen":
         axe_end = (r_hand[0] + 45 * facing * scale, r_hand[1] + 12 * scale)
@@ -387,9 +506,9 @@ def _draw_stickman(
             ],
             fill=(220, 230, 245),
         )
-        return axe_end
+        return axe_end[0], axe_end[1], head_center[0], head_center[1]
 
-    return r_hand
+    return r_hand[0], r_hand[1], head_center[0], head_center[1]
 
 
 def _draw_environment_prop(
@@ -399,72 +518,120 @@ def _draw_environment_prop(
     t_sec: float,
     progress: float,
     theme: dict[str, tuple[int, int, int]],
+    y_top: float = 0.0,
 ) -> None:
     accent = theme["accent"]
-    if prop in ("rock_wall", "diamonds"):
-        # Jagged cave wall on the right with hidden glowing diamonds
-        pts = [(740, ground_y), (760, 950), (805, 760), (860, 620), (WIDTH, 580), (WIDTH, ground_y)]
-        draw.polygon(pts, fill=(46, 46, 56), outline=(88, 88, 104))
+    if prop in ("rock_wall", "diamonds", "brick_wall"):
+        max_h = max(240.0, ground_y - y_top - 60.0)
+        h1, h2, h3, h4 = [min(v, max_h) for v in (280.0, 470.0, 610.0, 650.0)]
+        pts = [(740, ground_y), (760, ground_y - h1), (805, ground_y - h2), (860, ground_y - h3), (WIDTH, ground_y - h4), (WIDTH, ground_y)]
+        draw.polygon(pts, fill=(44, 46, 56), outline=(88, 92, 108))
+        # Masonry lines for brick_wall
+        if prop == "brick_wall":
+            rows = max(3, int(h3 // 70))
+            for row in range(rows):
+                ry = ground_y - 70 * (row + 1)
+                if ry > ground_y - h3 + 20:
+                    draw.line([(765, ry), (WIDTH, ry)], fill=(64, 68, 82), width=2)
         if prop == "diamonds":
             pulse = 0.65 + 0.35 * math.sin(t_sec * 5.0)
             c = (int(96 * pulse), int(224 * pulse), int(255 * pulse))
-            for cx, cy in [(860, 980), (930, 880), (960, 1030)]:
+            for cx, cy in [(860, ground_y - 250), (930, ground_y - 350), (960, ground_y - 200)]:
                 d = 26
                 draw.polygon([(cx, cy - d), (cx + d, cy), (cx, cy + d), (cx - d, cy)], fill=c, outline=(230, 252, 255))
+    elif prop == "money_stairs":
+        for i in range(6):
+            sx = 200 + i * 115
+            sy = ground_y - (i + 1) * 44
+            draw.rectangle([sx, sy, sx + 120, ground_y], fill=(38, 138, 84), outline=(120, 240, 165), width=2)
     elif prop == "stairs":
         for i in range(6):
-            sx = 520 + i * 78
-            sy = ground_y - (i + 1) * 58
-            draw.rectangle([sx, sy, sx + 90, ground_y], fill=(48, 52, 66), outline=accent, width=2)
+            sx = 470 + i * 82
+            sy = ground_y - (i + 1) * 56
+            draw.rectangle([sx, sy, sx + 94, ground_y], fill=(46, 50, 64), outline=accent, width=2)
+    elif prop == "vip_door":
+        draw.rectangle([820, ground_y - 260, 960, ground_y], fill=(56, 46, 24), outline=accent, width=5)
+        fnt = load_font(36, bold=True)
+        draw.text((855, ground_y - 210), "VIP", font=fnt, fill=accent)
     elif prop == "mountain":
-        draw.polygon([(460, ground_y), (940, 660), (WIDTH, 660), (WIDTH, ground_y)], fill=(38, 44, 62), outline=(92, 108, 138))
-        draw.polygon([(870, 740), (940, 660), (1010, 740)], fill=(235, 242, 255))
+        draw.polygon([(460, ground_y), (940, ground_y - 570), (WIDTH, ground_y - 570), (WIDTH, ground_y)], fill=(38, 44, 62), outline=(92, 108, 138))
+        draw.polygon([(870, ground_y - 490), (940, ground_y - 570), (1010, ground_y - 490)], fill=(235, 242, 255))
+    elif prop == "blindfold_cliff":
+        # City skyline silhouette + cliff drop on right
+        for idx, (bx, bw, bh) in enumerate([(70, 95, 340), (185, 110, 440), (320, 90, 280), (440, 120, 390)]):
+            draw.rectangle([bx, ground_y - bh, bx + bw, ground_y], fill=(22, 26, 36))
+            if idx % 2 == 0:
+                draw.rectangle([bx + 24, ground_y - bh + 35, bx + 44, ground_y - bh + 55], fill=(235, 68, 78))
+        draw.polygon([(0, ground_y), (780, ground_y), (780, ground_y + 260), (0, ground_y + 260)], fill=(28, 30, 40))
+        draw.line([(0, ground_y), (780, ground_y)], fill=(235, 68, 78), width=5)
+    elif prop == "desk_books":
+        draw.rectangle([470, ground_y - 125, 810, ground_y - 105], fill=(56, 48, 42), outline=(110, 96, 84), width=2)
+        draw.line([(500, ground_y - 105), (500, ground_y)], fill=(56, 48, 42), width=10)
+        draw.line([(780, ground_y - 105), (780, ground_y)], fill=(56, 48, 42), width=10)
+        # Stack of books + green banker's lamp glow
+        for b in range(4):
+            draw.rectangle([670, ground_y - 125 - (b + 1) * 18, 760, ground_y - 125 - b * 18], fill=(82, 96, 120), outline=(160, 175, 200))
+        draw.polygon([(580, ground_y - 235), (650, ground_y - 235), (690, ground_y - 125), (540, ground_y - 125)], fill=(48, 86, 62))
+        draw.polygon([(575, ground_y - 255), (655, ground_y - 255), (665, ground_y - 230), (565, ground_y - 230)], fill=(52, 180, 108))
     elif prop == "seed_concrete":
         draw.line([(540, ground_y), (540, ground_y - 40 - 110 * progress)], fill=(96, 220, 128), width=8)
         if progress > 0.35:
-            lx = 540
-            ly = ground_y - 40 - 110 * progress
+            lx, ly = 540, ground_y - 40 - 110 * progress
             draw.ellipse([lx - 28, ly - 18, lx, ly + 8], fill=(96, 220, 128))
             draw.ellipse([lx, ly - 24, lx + 30, ly + 2], fill=(128, 242, 152))
     elif prop == "hourglass":
-        cx, cy = 790, 910
+        cx, cy = 790, ground_y - 320
         draw.polygon([(cx - 60, cy - 110), (cx + 60, cy - 110), (cx, cy)], outline=accent, width=4)
         draw.polygon([(cx, cy), (cx + 60, cy + 110), (cx - 60, cy + 110)], outline=accent, width=4)
         sand_h = max(8, int(85 * (1.0 - progress)))
         draw.polygon([(cx - sand_h * 0.5, cy - sand_h), (cx + sand_h * 0.5, cy - sand_h), (cx, cy)], fill=accent)
-    elif prop == "summit":
-        # Golden light beam + flag
-        draw.polygon([(480, 320), (600, 320), (760, ground_y), (320, ground_y)], fill=(52, 46, 28))
-        fx, fy = 780, ground_y - 260
-        draw.line([(fx, ground_y), (fx, fy)], fill=(225, 225, 232), width=7)
-        wave_off = math.sin(t_sec * 5.0) * 10
-        draw.polygon([(fx, fy), (fx + 115, fy + 26 + wave_off), (fx, fy + 58)], fill=accent)
+    elif prop in ("summit", "sunbeam"):
+        draw.polygon([(460, y_top + 60), (620, y_top + 60), (790, ground_y), (290, ground_y)], fill=(58, 50, 30))
+        if prop == "summit":
+            fx, fy = 780, ground_y - 250
+            draw.line([(fx, ground_y), (fx, fy)], fill=(225, 225, 232), width=7)
+            wave_off = math.sin(t_sec * 5.0) * 10
+            draw.polygon([(fx, fy), (fx + 115, fy + 26 + wave_off), (fx, fy + 58)], fill=accent)
 
 
-def _draw_particles(
+def _draw_weather_and_particles(
     draw: ImageDraw.ImageDraw,
     t_sec: float,
     theme: dict[str, tuple[int, int, int]],
+    weather: str,
     burst_origin: tuple[float, float] | None = None,
 ) -> None:
     glow = theme["glow"]
-    # Ambient floating particles
-    for idx in range(22):
+    # Ambient floating embers
+    for idx in range(20):
         seed_x = (idx * 197 + 43) % WIDTH
         speed = 28.0 + (idx % 5) * 14.0
-        px = (seed_x + math.sin(t_sec * 1.1 + idx) * 26.0) % WIDTH
-        py = (HEIGHT - ((t_sec * speed + idx * 93) % HEIGHT))
-        r = 2.0 + (idx % 3) * 1.4
+        px = (seed_x + math.sin(t_sec * 1.1 + idx) * 24.0) % WIDTH
+        py = HEIGHT - ((t_sec * speed + idx * 93) % HEIGHT)
+        r = 2.0 + (idx % 3) * 1.3
         draw.ellipse([px - r, py - r, px + r, py + r], fill=glow)
+
+    if weather == "rain":
+        for idx in range(48):
+            rx = (idx * 113 + int(t_sec * 240)) % WIDTH
+            ry = (idx * 179 + int(t_sec * 1150)) % HEIGHT
+            draw.line([(rx, ry), (rx - 14, ry + 42)], fill=(120, 145, 180), width=2)
+    elif weather == "confetti":
+        palette = [(255, 210, 88), (96, 220, 148), (110, 195, 255), (255, 105, 120)]
+        for idx in range(32):
+            cx = (idx * 157 + int(math.sin(t_sec * 2 + idx) * 35)) % WIDTH
+            cy = (idx * 131 + int(t_sec * 320)) % HEIGHT
+            col = palette[idx % len(palette)]
+            draw.rectangle([cx, cy, cx + 12, cy + 7], fill=col)
 
     if burst_origin is not None:
         bx, by = burst_origin
         for idx in range(10):
-            ang = (idx / 10.0) * math.tau + t_sec * 2.5
-            dist = ((t_sec * 180.0 + idx * 13.0) % 90.0) + 12.0
+            ang = (idx / 10.0) * math.tau + t_sec * 2.8
+            dist = ((t_sec * 185.0 + idx * 13.0) % 86.0) + 12.0
             sx = bx + math.cos(ang) * dist
             sy = by + math.sin(ang) * dist
-            draw.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], fill=(255, 238, 150))
+            draw.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], fill=(255, 240, 160))
 
 
 def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: FontType, max_width: int) -> list[str]:
@@ -484,18 +651,73 @@ def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: FontType, max_width: 
     return lines
 
 
+def _draw_concept_label(
+    draw: ImageDraw.ImageDraw,
+    label: str,
+    cx: float,
+    y: float,
+    color: tuple[int, int, int] = (248, 250, 255),
+) -> None:
+    if not label:
+        return
+    spaced = " ".join(label.upper()) if len(label) <= 14 else label.upper()
+    fnt = load_font(38, bold=True)
+    bbox = draw.textbbox((0, 0), spaced, font=fnt)
+    tw = bbox[2] - bbox[0]
+    x = _clamp(cx - tw * 0.5, 48, WIDTH - tw - 48)
+    draw.text((x + 2, y + 2), spaced, font=fnt, fill=(0, 0, 0))
+    draw.text((x, y), spaced, font=fnt, fill=color)
+
+
+def _draw_speech_bubble(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    head_x: float,
+    head_y: float,
+) -> None:
+    if not text:
+        return
+    fnt = load_font(36, bold=True)
+    lines = _wrap_text(draw, text.upper(), fnt, 680)[:3]
+    widths = [draw.textbbox((0, 0), ln, font=fnt)[2] for ln in lines]
+    box_w = max(widths) + 56
+    box_h = len(lines) * 48 + 36
+    bx = _clamp(head_x - box_w * 0.5, 60, WIDTH - box_w - 60)
+    by = max(140.0, head_y - box_h - 118)
+
+    draw.rounded_rectangle(
+        [bx, by, bx + box_w, by + box_h],
+        radius=22,
+        fill=(22, 26, 36),
+        outline=(240, 244, 252),
+        width=4,
+    )
+    tail_x = _clamp(head_x, bx + 40, bx + box_w - 40)
+    draw.polygon(
+        [(tail_x - 14, by + box_h), (tail_x + 14, by + box_h), (tail_x, by + box_h + 24)],
+        fill=(22, 26, 36),
+        outline=(240, 244, 252),
+    )
+
+    ty = by + 18
+    for ln in lines:
+        lw = draw.textbbox((0, 0), ln, font=fnt)[2]
+        draw.text((bx + (box_w - lw) * 0.5, ty), ln, font=fnt, fill=(255, 255, 255))
+        ty += 48
+
+
 def _draw_captions(
     draw: ImageDraw.ImageDraw,
     text: str,
     hook: str,
     progress: float,
     accent: tuple[int, int, int],
+    show_hook: bool = True,
 ) -> None:
-    # Top hook bar (subtle, crisp)
-    if hook:
+    if show_hook and hook:
         hook_font = load_font(44, bold=True)
         hook_lines = _wrap_text(draw, hook.upper(), hook_font, WIDTH - 140)[:2]
-        y = 185
+        y = 180
         for line in hook_lines:
             bbox = draw.textbbox((0, 0), line, font=hook_font)
             tw = bbox[2] - bbox[0]
@@ -504,7 +726,6 @@ def _draw_captions(
             draw.text((x, y), line, font=hook_font, fill=accent)
             y += 56
 
-    # Chunk narration into short rhythmic phrases synced to progress
     words = text.strip().split()
     if not words:
         return
@@ -513,9 +734,9 @@ def _draw_captions(
     idx = min(len(chunks) - 1, int(progress * len(chunks)))
     active_phrase = chunks[idx].upper()
 
-    cap_font = load_font(62, bold=True)
+    cap_font = load_font(58, bold=True)
     lines = _wrap_text(draw, active_phrase, cap_font, WIDTH - 160)
-    y = 1340
+    y = 1345
     for line in lines:
         bbox = draw.textbbox((0, 0), line, font=cap_font)
         tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
@@ -529,7 +750,75 @@ def _draw_captions(
             width=3,
         )
         draw.text((x, y), line, font=cap_font, fill=(255, 255, 255))
-        y += th + 34
+        y += th + 32
+
+
+def _render_split_screen(
+    frame: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    scene: SceneSpec,
+    scene_t: float,
+    progress: float,
+    theme: dict[str, tuple[int, int, int]],
+) -> tuple[float, float] | None:
+    """Render top vs bottom split-screen comparison tracks."""
+    split = scene.split_screen or {}
+    mid_y = HEIGHT // 2
+
+    top_ground = mid_y - 110.0
+    bot_ground = HEIGHT - 340.0
+
+    # Ground slabs for both halves
+    draw.rectangle([0, int(top_ground), WIDTH, mid_y], fill=theme["ground"])
+    draw.line([(0, int(top_ground)), (WIDTH, int(top_ground))], fill=(96, 220, 148), width=4)
+    draw.rectangle([0, int(bot_ground), WIDTH, HEIGHT], fill=theme["ground"])
+    draw.line([(0, int(bot_ground)), (WIDTH, int(bot_ground))], fill=theme["accent"], width=4)
+
+    _draw_environment_prop(draw, split.get("top_prop", "money_stairs"), top_ground, scene_t, progress, theme, y_top=140)
+    _draw_environment_prop(draw, split.get("bottom_prop", "brick_wall"), bot_ground, scene_t, progress, theme, y_top=mid_y)
+
+    # Top track character (usually muted gray rival/shortcut)
+    top_action = str(split.get("top_action", "walk"))
+    top_x = _lerp(220.0, 740.0, progress) if top_action in ("walk", "run", "climb") else 460.0
+    top_y = _lerp(top_ground, top_ground - 130.0, progress) if top_action == "climb" else top_ground
+    top_is_hero = split.get("top_color", "gray") == "white"
+    _draw_stickman(
+        draw,
+        top_x,
+        top_y,
+        top_action,
+        scene_t,
+        progress,
+        scale=1.0,
+        color=theme["stick"] if top_is_hero else theme["npc"],
+        accent=theme["accent"],
+        prop_item=str(split.get("top_hand_prop", "briefcase")),
+        is_hero=top_is_hero,
+    )
+    _draw_concept_label(draw, str(split.get("top_label", "SHORTCUT")), WIDTH * 0.5, 220, color=(180, 192, 208))
+
+    # Bottom track character (glowing white hero)
+    bot_action = str(split.get("bottom_action", "climb"))
+    bot_x = _lerp(240.0, 700.0, progress) if bot_action in ("walk", "run", "climb") else 500.0
+    bot_y = _lerp(bot_ground, bot_ground - 120.0, progress) if bot_action == "climb" else bot_ground
+    hx, hy, _, _ = _draw_stickman(
+        draw,
+        bot_x,
+        bot_y,
+        bot_action,
+        scene_t,
+        progress,
+        scale=1.06,
+        color=theme["stick"],
+        accent=theme["accent"],
+        prop_item=str(split.get("bottom_prop", "none")),
+        is_hero=True,
+    )
+    _draw_concept_label(draw, str(split.get("bottom_label", "HARD WORK")), WIDTH * 0.5, mid_y + 70, color=theme["accent"])
+
+    # Clean horizontal split bar
+    draw.rectangle([0, mid_y - 5, WIDTH, mid_y + 5], fill=(235, 240, 250))
+    return (hx, hy) if bot_action in ("dig", "sharpen", "breakthrough", "climb") else None
 
 
 def render_scene_frame(
@@ -538,6 +827,8 @@ def render_scene_frame(
     hook: str,
     scene_t: float,
     scene_duration: float,
+    watermark: str = "",
+    show_progress_bar: bool = False,
 ) -> Image.Image:
     """Render a single 1080x1920 RGB frame for the given scene and timestamp."""
     theme = THEMES.get(scene.theme, THEMES["dark_gold"])
@@ -545,47 +836,100 @@ def render_scene_frame(
     frame = bg_cache.copy()
     draw = ImageDraw.Draw(frame)
 
-    ground_y = 1230.0
-    draw.rectangle([0, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
-    draw.line([(0, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=4)
-
-    _draw_environment_prop(draw, scene.prop, ground_y, scene_t, progress, theme)
-
-    # Compute character horizontal position by action
-    if scene.action in ("walk", "run"):
-        char_x = _lerp(240.0, 740.0, progress)
-    elif scene.action == "climb":
-        char_x = _lerp(360.0, 620.0, progress)
-        ground_y = _lerp(1230.0, 1080.0, progress)
-    elif scene.action in ("dig", "sharpen", "breakthrough"):
-        char_x = 520.0
+    burst: tuple[float, float] | None = None
+    if scene.split_screen:
+        burst = _render_split_screen(frame, draw, scene, scene_t, progress, theme)
     else:
-        char_x = 480.0
+        ground_y = 1230.0
+        if scene.prop != "blindfold_cliff":
+            draw.rectangle([0, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
+            draw.line([(0, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=4)
 
-    hand_pos = _draw_stickman(
-        draw=draw,
-        base_x=char_x,
-        ground_y=ground_y,
-        action=scene.action,
-        t_sec=scene_t,
-        progress=progress,
-        scale=1.22,
-        color=theme["stick"],
-        accent=theme["accent"],
-        facing=1,
-        prop_item="shadow_self" if scene.second_character or scene.prop == "shadow_self" else scene.prop,
-    )
+        _draw_environment_prop(draw, scene.prop, ground_y, scene_t, progress, theme)
 
-    burst = hand_pos if scene.action in ("dig", "sharpen", "breakthrough", "celebrate") else None
-    _draw_particles(draw, scene_t, theme, burst_origin=burst)
+        # Optional crowd of muted gray NPC stickmen
+        if scene.crowd_count > 0:
+            is_blindfold = scene.prop == "blindfold_cliff"
+            for c_idx in range(scene.crowd_count):
+                cx = (_lerp(140.0, 720.0, progress) + c_idx * 125.0) % 790.0
+                _draw_stickman(
+                    draw,
+                    cx,
+                    ground_y,
+                    "walk",
+                    scene_t + c_idx * 0.4,
+                    progress,
+                    scale=1.05,
+                    color=theme["npc"],
+                    accent=theme["npc"],
+                    is_hero=False,
+                    blindfolded=is_blindfold,
+                )
+
+        if scene.action in ("walk", "run"):
+            char_x = _lerp(240.0, 740.0, progress)
+        elif scene.action == "climb":
+            char_x = _lerp(360.0, 620.0, progress)
+            ground_y = _lerp(1230.0, 1080.0, progress)
+        elif scene.action in ("dig", "sharpen", "breakthrough"):
+            char_x = 520.0
+        else:
+            char_x = 480.0
+
+        # Optional secondary rival/teacher character
+        if scene.second_character:
+            _draw_stickman(
+                draw,
+                char_x - 210.0,
+                ground_y,
+                "think",
+                scene_t + 0.5,
+                progress,
+                scale=1.18,
+                color=theme["npc"],
+                accent=theme["npc"],
+                facing=1,
+                is_hero=False,
+            )
+
+        hx, hy, head_x, head_y = _draw_stickman(
+            draw=draw,
+            base_x=char_x,
+            ground_y=ground_y,
+            action=scene.action,
+            t_sec=scene_t,
+            progress=progress,
+            scale=1.24,
+            color=theme["stick"],
+            accent=theme["accent"],
+            facing=1,
+            prop_item=scene.prop,
+            is_hero=True,
+        )
+        if scene.action in ("dig", "sharpen", "breakthrough", "celebrate", "stand_tall"):
+            burst = (hx, hy)
+
+        if scene.label:
+            _draw_concept_label(draw, scene.label, char_x, head_y - 115, color=theme["accent"])
+        if scene.speech_bubble:
+            _draw_speech_bubble(draw, scene.speech_bubble, head_x, head_y)
+
+    _draw_weather_and_particles(draw, scene_t, theme, scene.weather, burst_origin=burst)
 
     caption_text = scene.caption or scene.narration
-    _draw_captions(draw, caption_text, hook, progress, theme["accent"])
+    if caption_text or (hook and show_progress_bar):
+        _draw_captions(draw, caption_text, hook, progress, theme["accent"], show_hook=bool(caption_text))
 
-    # Subtle top progress bar across entire scene
-    bar_w = int((WIDTH - 160) * progress)
-    draw.rectangle([80, 120, WIDTH - 80, 128], fill=(42, 46, 58))
-    draw.rectangle([80, 120, 80 + bar_w, 128], fill=theme["accent"])
+    if show_progress_bar:
+        bar_w = int((WIDTH - 160) * progress)
+        draw.rectangle([80, 120, WIDTH - 80, 128], fill=(42, 46, 58))
+        draw.rectangle([80, 120, 80 + bar_w, 128], fill=theme["accent"])
+
+    if watermark:
+        wm_font = load_font(28, bold=False)
+        wb = draw.textbbox((0, 0), watermark, font=wm_font)
+        draw.text(((WIDTH - (wb[2] - wb[0])) // 2, 1660), watermark, font=wm_font, fill=(130, 136, 150))
+
     return frame
 
 
@@ -598,19 +942,16 @@ async def _synthesize_edge_tts(text: str, out_mp3: Path, voice: str, rate: str) 
         raise RuntimeError("edge-tts is not installed. Run: pip install edge-tts") from exc
 
     last_exc: Exception | None = None
-    for attempt in range(1, 5):
+    for attempt in range(4):
         try:
             comm = edge_tts.Communicate(text=text, voice=voice, rate=rate)
             await comm.save(str(out_mp3))
-            if out_mp3.exists() and out_mp3.stat().st_size > 0:
-                return
+            return
         except Exception as exc:
             last_exc = exc
-            if attempt < 4:
-                await asyncio.sleep(1.5 * attempt)
-    if last_exc is not None:
-        raise last_exc
-    raise RuntimeError(f"edge-tts produced empty audio for voice '{voice}'")
+            if attempt < 3:
+                await asyncio.sleep(1.5 * (2**attempt))
+    raise RuntimeError(f"edge-tts failed after 4 attempts: {last_exc}") from last_exc
 
 
 def synthesize_speech(text: str, out_mp3: Path, voice: str, rate: str) -> float:
@@ -643,13 +984,17 @@ def probe_duration(media_path: Path) -> float:
     return float(res.stdout.strip())
 
 
-def synthesize_ambient_wav(out_wav: Path, duration_sec: float, sample_rate: int = 24000) -> None:
-    """Synthesize a gentle, low-volume cinematic ambient drone pad in pure NumPy."""
+def synthesize_ambient_wav(
+    out_wav: Path,
+    duration_sec: float,
+    sample_rate: int = 24000,
+    rich_pulse: bool = False,
+) -> None:
+    """Synthesize a cinematic ambient drone pad (and subtle pulse for visual-only Shorts)."""
     n_samples = max(1, int(duration_sec * sample_rate))
     t = np.linspace(0.0, duration_sec, n_samples, endpoint=False, dtype=np.float32)
 
-    # Warm A-minor / fifths harmonic pad + slow LFO swell
-    lfo = 0.65 + 0.35 * np.sin(2.0 * np.pi * 0.18 * t)
+    lfo = 0.65 + 0.35 * np.sin(2.0 * np.pi * 0.22 * t)
     sig = (
         0.45 * np.sin(2.0 * np.pi * 110.0 * t)
         + 0.30 * np.sin(2.0 * np.pi * 164.81 * t)
@@ -657,13 +1002,20 @@ def synthesize_ambient_wav(out_wav: Path, duration_sec: float, sample_rate: int 
         + 0.10 * np.sin(2.0 * np.pi * 329.63 * t)
     ) * lfo
 
-    # Smooth fade in/out
+    if rich_pulse:
+        # Subtle heartbeat sub-pulse (~75 BPM) + late climax rise
+        beat_phase = (t * 1.25) % 1.0
+        kick = np.exp(-beat_phase * 14.0) * np.sin(2.0 * np.pi * 55.0 * t) * 0.55
+        swell = np.linspace(0.65, 1.35, n_samples, dtype=np.float32)
+        sig = (sig + kick) * swell
+
     fade_len = min(n_samples // 4, int(0.8 * sample_rate))
     if fade_len > 0:
         sig[:fade_len] *= np.linspace(0.0, 1.0, fade_len, dtype=np.float32)
         sig[-fade_len:] *= np.linspace(1.0, 0.0, fade_len, dtype=np.float32)
 
-    pcm = np.clip(sig * 0.11 * 32767.0, -32767, 32767).astype(np.int16)
+    gain = 0.26 if rich_pulse else 0.11
+    pcm = np.clip(sig * gain * 32767.0, -32767, 32767).astype(np.int16)
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
@@ -672,7 +1024,7 @@ def synthesize_ambient_wav(out_wav: Path, duration_sec: float, sample_rate: int 
 
 
 def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
-    """Render all scenes of a StorySpec with voiceover + ambient audio into a 1080x1920 MP4."""
+    """Render all scenes of a StorySpec into a 1080x1920 MP4 (supports narrated & visual modes)."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg is required in PATH to render MP4 videos.")
@@ -682,78 +1034,87 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
         tmp_dir = Path(tmp)
         scene_durations: list[float] = []
         scene_audio_files: list[Path] = []
+        is_visual_only = story.mode == "visual" or all(not s.narration.strip() for s in story.scenes)
 
         for idx, sc in enumerate(story.scenes):
-            mp3_path = tmp_dir / f"voice_{idx}.mp3"
-            tts_dur = synthesize_speech(sc.narration, mp3_path, voice=story.voice, rate=story.voice_rate)
-            dur = max(sc.min_duration, tts_dur + 0.35)
-            scene_durations.append(dur)
-            # Pad each voice clip to exact scene duration so video and audio stay locked
-            padded_wav = tmp_dir / f"voice_pad_{idx}.wav"
-            subprocess.run(
-                [
-                    ffmpeg,
-                    "-y",
-                    "-i",
-                    str(mp3_path),
-                    "-af",
-                    f"apad=whole_dur={dur:.3f}",
-                    "-t",
-                    f"{dur:.3f}",
-                    "-ar",
-                    "24000",
-                    "-ac",
-                    "1",
-                    str(padded_wav),
-                ],
-                check=True,
-                capture_output=True,
-            )
-            scene_audio_files.append(padded_wav)
-
-        concat_txt = tmp_dir / "concat.txt"
-        concat_txt.write_text(
-            "\n".join(f"file '{p.as_posix()}'" for p in scene_audio_files),
-            encoding="utf-8",
-        )
-        full_voice = tmp_dir / "full_voice.wav"
-        subprocess.run(
-            [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(full_voice)],
-            check=True,
-            capture_output=True,
-        )
+            if is_visual_only or not sc.narration.strip():
+                dur = max(sc.min_duration, sc.duration)
+                scene_durations.append(dur)
+            else:
+                mp3_path = tmp_dir / f"voice_{idx}.mp3"
+                tts_dur = synthesize_speech(sc.narration, mp3_path, voice=story.voice, rate=story.voice_rate)
+                dur = max(sc.min_duration, tts_dur + 0.35)
+                scene_durations.append(dur)
+                padded_wav = tmp_dir / f"voice_pad_{idx}.wav"
+                subprocess.run(
+                    [
+                        ffmpeg,
+                        "-y",
+                        "-i",
+                        str(mp3_path),
+                        "-af",
+                        f"apad=whole_dur={dur:.3f}",
+                        "-t",
+                        f"{dur:.3f}",
+                        "-ar",
+                        "24000",
+                        "-ac",
+                        "1",
+                        str(padded_wav),
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
+                scene_audio_files.append(padded_wav)
 
         total_dur = sum(scene_durations)
         if total_dur >= 59.5:
             raise ValueError(f"Story '{story.id}' duration {total_dur:.1f}s exceeds YouTube Shorts 60s limit.")
 
         ambient_wav = tmp_dir / "ambient.wav"
-        synthesize_ambient_wav(ambient_wav, total_dur)
-
+        synthesize_ambient_wav(ambient_wav, total_dur, rich_pulse=is_visual_only)
         mixed_wav = tmp_dir / "mixed.wav"
-        subprocess.run(
-            [
-                ffmpeg,
-                "-y",
-                "-i",
-                str(full_voice),
-                "-i",
-                str(ambient_wav),
-                "-filter_complex",
-                "[0:a]volume=1.0[v];[1:a]volume=0.35[a];[v][a]amix=inputs=2:duration=first:normalize=0[out]",
-                "-map",
-                "[out]",
-                "-ar",
-                "44100",
-                "-ac",
-                "2",
-                str(mixed_wav),
-            ],
-            check=True,
-            capture_output=True,
-        )
 
-        # Stream raw RGB frames directly into ffmpeg
+        if is_visual_only or not scene_audio_files:
+            subprocess.run(
+                [ffmpeg, "-y", "-i", str(ambient_wav), "-ar", "44100", "-ac", "2", str(mixed_wav)],
+                check=True,
+                capture_output=True,
+            )
+        else:
+            concat_txt = tmp_dir / "concat.txt"
+            concat_txt.write_text(
+                "\n".join(f"file '{p.as_posix()}'" for p in scene_audio_files),
+                encoding="utf-8",
+            )
+            full_voice = tmp_dir / "full_voice.wav"
+            subprocess.run(
+                [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(full_voice)],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-i",
+                    str(full_voice),
+                    "-i",
+                    str(ambient_wav),
+                    "-filter_complex",
+                    "[0:a]volume=1.0[v];[1:a]volume=0.35[a];[v][a]amix=inputs=2:duration=first:normalize=0[out]",
+                    "-map",
+                    "[out]",
+                    "-ar",
+                    "44100",
+                    "-ac",
+                    "2",
+                    str(mixed_wav),
+                ],
+                check=True,
+                capture_output=True,
+            )
+
         cmd = [
             ffmpeg,
             "-y",
@@ -792,15 +1153,31 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
         assert proc.stdin is not None
 
         bg_caches: dict[str, Image.Image] = {}
+        prev_last_frame: Image.Image | None = None
+        blend_frames = 5  # ~0.16s smooth transition between scenes
         try:
             for sc, dur in zip(story.scenes, scene_durations):
                 if sc.theme not in bg_caches:
                     bg_caches[sc.theme] = build_background_cache(sc.theme)
                 bg = bg_caches[sc.theme]
                 n_frames = max(1, int(round(dur * FPS)))
+                last_img: Image.Image | None = None
                 for f_idx in range(n_frames):
-                    img = render_scene_frame(bg, sc, story.hook, f_idx / FPS, dur)
+                    img = render_scene_frame(
+                        bg,
+                        sc,
+                        story.hook,
+                        f_idx / FPS,
+                        dur,
+                        watermark=story.watermark,
+                        show_progress_bar=story.show_progress_bar,
+                    )
+                    if prev_last_frame is not None and f_idx < blend_frames:
+                        alpha = (f_idx + 1) / (blend_frames + 1)
+                        img = Image.blend(prev_last_frame, img, alpha)
                     proc.stdin.write(img.tobytes())
+                    last_img = img
+                prev_last_frame = last_img
         finally:
             proc.stdin.close()
 

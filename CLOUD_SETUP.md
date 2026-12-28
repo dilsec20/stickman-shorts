@@ -47,9 +47,13 @@ And under **Network secrets**, allow these outbound domains for scheduled cloud 
 1. Run `python3 analytics_feedback.py` to pull our recent YouTube Shorts views, average view percentage/duration, and unanswered viewer comments into channel_insights.json.
 2. Review channel_insights.json: identify which hooks, topics, and themes got the best retention and views, and reply warmly (1 short sentence, up to 5 replies) to genuine unanswered viewer comments using `python3 analytics_feedback.py --reply-to "<comment_id>" --reply-text "<reply>"` (skip spam/links).
 3. Research 3 trending motivational / self-improvement angles today and adapt our strategy toward what performs best on our channel.
-4. Write 3 original 25-35 second motivational stickman parable scripts into today_stories.json matching the schema in stories_bank.py (each with 4 scenes using supported actions: walk, run, dig, carry, climb, sharpen, think, breakthrough, celebrate; and props: rock_wall, diamonds, stairs, mountain, boulder, shadow_self, axe_tree, seed_concrete, hourglass, summit; voice: en-US-AndrewNeural).
-5. Run `python3 run_daily.py --count 3 --stories-file today_stories.json --schedule-ist` to render all 3 vertical 1080x1920 Shorts, verify every MP4 duration is under 60s, and schedule them to YouTube for 07:30, 13:30, and 19:30 IST.
-6. Report channel stats, any comment replies posted, and the 3 new titles, durations, and YouTube Shorts URLs.
+4. Write 3 original 16-30 second motivational stickman parable scripts into today_stories.json matching the schema in stories_bank.py:
+   - Make 2 of them universal `"mode": "visual"` Shorts (zero voiceover, music + pulse audio, fast 3-scene arc using `split_screen` tracks, `crowd_count` blindfold/crowd metaphors, `speech_bubble`, spaced all-caps `label`, and `weather`: `"rain"`/`"sparks"`/`"confetti"`).
+   - Make 1 of them `"mode": "narrated"` (voice `en-US-AndrewNeural` with a punchy 2-second hook).
+   - Supported actions: `walk`, `run`, `dig`, `carry`, `climb`, `sharpen`, `think`, `bow`, `kneel`, `study`, `pull_blindfold`, `breakthrough`, `celebrate`, `stand_tall`, `fall`.
+   - Supported props: `rock_wall`, `diamonds`, `stairs`, `mountain`, `boulder`, `shadow_self`, `axe_tree`, `seed_concrete`, `hourglass`, `summit`, `brick_wall`, `money_stairs`, `vip_door`, `blindfold_cliff`, `desk_books`, `sunbeam`, `briefcase`.
+5. Run `python3 run_daily.py --count 3 --stories-file today_stories.json --schedule-ist` to render all 3 vertical 1080x1920 Shorts, verify every MP4 duration is under 60s, and schedule them to YouTube Shorts + StickMind Facebook Page Reels for 07:30, 13:30, and 19:30 IST.
+6. Report channel stats, any comment replies posted, and the 3 new titles, durations, YouTube Shorts URLs, and Facebook Reel URLs.
 ```
 
 3. Run one test pass to record permissions (or use **Always proceed (Turbo)** in Remote Settings), then click **Enable** on the automation card.

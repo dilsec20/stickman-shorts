@@ -1,4 +1,4 @@
-"""Built-in motivational stickman story parables and JSON loader."""
+"""Built-in motivational stickman story parables (visual-only & narrated) and JSON loader."""
 
 from __future__ import annotations
 
@@ -9,16 +9,144 @@ from stickman_engine import SceneSpec, StorySpec
 
 BUILTIN_STORIES: list[StorySpec] = [
     StorySpec(
+        id="hard-work-beats-shortcuts",
+        title="Hard Work Outlasts Every Shortcut #Shorts",
+        description="Shortcuts look easy at first—until the shortcut runs out. Consistent daily effort reaches the summit.",
+        tags=["motivation", "stickman", "discipline", "hardwork", "shorts"],
+        mode="visual",
+        scenes=[
+            SceneSpec(
+                action="climb",
+                prop="money_stairs",
+                theme="dark_gold",
+                duration=4.5,
+                weather="sparks",
+                split_screen={
+                    "top_label": "SHORTCUT",
+                    "top_action": "climb",
+                    "top_prop": "money_stairs",
+                    "top_hand_prop": "briefcase",
+                    "top_color": "gray",
+                    "bottom_label": "HARD WORK",
+                    "bottom_action": "climb",
+                    "bottom_prop": "brick_wall",
+                    "bottom_color": "white",
+                },
+            ),
+            SceneSpec(
+                action="dig",
+                prop="brick_wall",
+                theme="storm_blue",
+                duration=5.0,
+                weather="rain",
+                split_screen={
+                    "top_label": "COMFORT",
+                    "top_action": "walk",
+                    "top_prop": "vip_door",
+                    "top_hand_prop": "briefcase",
+                    "top_color": "gray",
+                    "bottom_label": "DISCIPLINE",
+                    "bottom_action": "dig",
+                    "bottom_prop": "brick_wall",
+                    "bottom_color": "white",
+                },
+            ),
+            SceneSpec(
+                action="stand_tall",
+                prop="sunbeam",
+                theme="dawn_amber",
+                duration=5.5,
+                split_screen={
+                    "top_label": "EXCUSES",
+                    "top_action": "kneel",
+                    "top_prop": "none",
+                    "top_hand_prop": "none",
+                    "top_color": "gray",
+                    "bottom_label": "CONSISTENCY",
+                    "bottom_action": "celebrate",
+                    "bottom_prop": "sunbeam",
+                    "bottom_color": "white",
+                },
+            ),
+        ],
+    ),
+    StorySpec(
+        id="dont-follow-the-crowd",
+        title="Stop Following a Blind Crowd #Shorts",
+        description="Most people walk off the cliff simply because everyone else is walking that way. Take off the blindfold.",
+        tags=["mindset", "stickman", "focus", "discipline", "shorts"],
+        mode="visual",
+        scenes=[
+            SceneSpec(
+                action="walk",
+                prop="blindfold_cliff",
+                theme="ember_red",
+                duration=5.0,
+                crowd_count=4,
+                label="THE CROWD",
+            ),
+            SceneSpec(
+                action="pull_blindfold",
+                prop="blindfold_cliff",
+                theme="storm_blue",
+                duration=4.5,
+                crowd_count=3,
+                speech_bubble="WHY AM I FOLLOWING THEM?",
+            ),
+            SceneSpec(
+                action="stand_tall",
+                prop="sunbeam",
+                theme="dawn_amber",
+                duration=5.0,
+                label="CHOOSE YOUR OWN PATH",
+                weather="sparks",
+            ),
+        ],
+    ),
+    StorySpec(
+        id="silent-nights-build-champions",
+        title="The Best Revenge Is Quiet Success #Shorts",
+        description="Let them doubt you while you study and build in silence. Your results will speak.",
+        tags=["success", "stickman", "resilience", "motivation", "shorts"],
+        mode="visual",
+        scenes=[
+            SceneSpec(
+                action="bow",
+                prop="none",
+                theme="ember_red",
+                duration=4.5,
+                second_character=True,
+                speech_bubble="YOU WILL NEVER MAKE IT.",
+            ),
+            SceneSpec(
+                action="study",
+                prop="desk_books",
+                theme="storm_blue",
+                duration=5.5,
+                label="SILENT NIGHTS",
+            ),
+            SceneSpec(
+                action="celebrate",
+                prop="summit",
+                theme="dawn_amber",
+                duration=5.0,
+                weather="confetti",
+                label="PROVE YOURSELF RIGHT",
+            ),
+        ],
+    ),
+    StorySpec(
         id="three-feet-from-gold",
         title="He Quit 3 Feet Before His Breakthrough #Shorts",
         hook="99% quit right here",
         description="Two miners dug for months. One walked away three feet from the breakthrough. Consistency outlasts intensity.",
         tags=["motivation", "stickman", "consistency", "nevergiveup", "shorts"],
+        mode="narrated",
         scenes=[
             SceneSpec("He dug into dark stone for months, chasing a promise nobody else believed.", "dig", "rock_wall", "dark_gold"),
-            SceneSpec("Every swing hurt. Every night felt empty. Eventually, doubt got louder than hope.", "think", "rock_wall", "storm_blue"),
-            SceneSpec("He dropped his pickaxe and walked away, unaware the diamonds were inches behind the rock.", "walk", "diamonds", "ember_red"),
-            SceneSpec("Don't quit in the silent middle. One more honest day might break the wall.", "breakthrough", "diamonds", "dawn_amber"),
+            SceneSpec("Every swing hurt. Eventually, doubt got louder than hope.", "kneel", "rock_wall", "storm_blue"),
+            SceneSpec("He dropped his pickaxe and walked away, inches from the diamonds.", "walk", "diamonds", "ember_red"),
+            SceneSpec("Don't quit in the silent middle. One more honest day breaks the wall.", "breakthrough", "diamonds", "dawn_amber"),
         ],
     ),
     StorySpec(
@@ -27,10 +155,11 @@ BUILTIN_STORIES: list[StorySpec] = [
         hook="Why you feel so tired",
         description="You aren't lazy—you're carrying yesterday's regrets into today's climb. Put the weight down.",
         tags=["mindset", "stickman", "selfimprovement", "focus", "shorts"],
+        mode="narrated",
         scenes=[
             SceneSpec("Every step felt ten times heavier than it looked to everyone watching.", "carry", "boulder", "storm_blue"),
             SceneSpec("Not because the hill was steep, but because he carried old regrets on his back.", "think", "boulder", "ember_red"),
-            SceneSpec("The moment he finally forgave himself, the invisible stone hit the ground.", "walk", "none", "dawn_amber"),
+            SceneSpec("The moment he forgave himself, the invisible stone hit the ground.", "walk", "none", "dawn_amber"),
             SceneSpec("Travel light. Tomorrow needs your energy, not yesterday's weight.", "run", "summit", "dark_gold"),
         ],
     ),
@@ -40,10 +169,11 @@ BUILTIN_STORIES: list[StorySpec] = [
         hook="Work smarter, not just harder",
         description="Two builders swung all day. Only one stopped to sharpen the blade. Skill beats blind exhaustion.",
         tags=["discipline", "stickman", "productivity", "success", "shorts"],
+        mode="narrated",
         scenes=[
             SceneSpec("For hours he swung at the hardest obstacle in his path with dull effort.", "dig", "axe_tree", "ember_red"),
-            SceneSpec("Exhaustion isn't progress. So he paused for ten quiet minutes to sharpen his skill.", "sharpen", "axe_tree", "storm_blue"),
-            SceneSpec("When he stepped back up, one clean strike achieved what hours of panic couldn't.", "breakthrough", "axe_tree", "dark_gold"),
+            SceneSpec("Exhaustion isn't progress. He paused for ten quiet minutes to sharpen his skill.", "sharpen", "axe_tree", "storm_blue"),
+            SceneSpec("One clean strike achieved what hours of panic couldn't.", "breakthrough", "axe_tree", "dark_gold"),
             SceneSpec("Slow down to sharpen your mind. Then strike with precision.", "celebrate", "summit", "dawn_amber"),
         ],
     ),
@@ -53,9 +183,10 @@ BUILTIN_STORIES: list[StorySpec] = [
         hook="Stop racing strangers",
         description="Comparing your chapter one to someone else's chapter twenty steals your focus. Beat yesterday's version of you.",
         tags=["mindset", "stickman", "growth", "motivation", "shorts"],
+        mode="narrated",
         scenes=[
             SceneSpec("He kept sprinting while looking sideways, exhausted by everybody else's pace.", "run", "shadow_self", "storm_blue"),
-            SceneSpec("Then he stopped and stared at the only rival that ever mattered: yesterday's self.", "think", "shadow_self", "dark_gold", second_character=True),
+            SceneSpec("Then he stopped and stared at the only rival that mattered: yesterday's self.", "think", "shadow_self", "dark_gold", second_character=True),
             SceneSpec("One percent sharper today. One honest step further than last night.", "climb", "stairs", "dawn_amber"),
             SceneSpec("Beat who you were yesterday, and nobody can touch your momentum.", "celebrate", "summit", "dark_gold"),
         ],
@@ -66,10 +197,11 @@ BUILTIN_STORIES: list[StorySpec] = [
         hook="Nobody claps underground",
         description="A seed pushes through dark dirt long before anyone sees a leaf. Keep building in silence.",
         tags=["patience", "stickman", "discipline", "motivation", "shorts"],
+        mode="narrated",
         scenes=[
             SceneSpec("Under hard concrete, there are no cheers, no spotlights, and no instant rewards.", "think", "seed_concrete", "storm_blue"),
             SceneSpec("Day after day, quiet discipline pushes upward against everything telling it to stop.", "climb", "seed_concrete", "dark_gold"),
-            SceneSpec("And one morning, the same stone that buried it cracks wide open.", "breakthrough", "seed_concrete", "dawn_amber"),
+            SceneSpec("One morning, the same stone that buried it cracks wide open.", "breakthrough", "seed_concrete", "dawn_amber"),
             SceneSpec("Your quiet nights are building roots nobody can break.", "celebrate", "seed_concrete", "dark_gold"),
         ],
     ),
@@ -79,50 +211,12 @@ BUILTIN_STORIES: list[StorySpec] = [
         hook="Failed again? Good.",
         description="Every setback drops a brick in front of you—trip over it, or stack it into stairs.",
         tags=["failure", "stickman", "resilience", "mindset", "shorts"],
+        mode="narrated",
         scenes=[
-            SceneSpec("Every mistake felt like another heavy block dropped straight across his road.", "carry", "boulder", "ember_red"),
-            SceneSpec("He could stare at the wall and complain—or start stacking every lesson beneath his feet.", "think", "stairs", "storm_blue"),
+            SceneSpec("Every mistake felt like another heavy block dropped across his road.", "carry", "boulder", "ember_red"),
+            SceneSpec("He could complain—or stack every lesson beneath his feet.", "think", "stairs", "storm_blue"),
             SceneSpec("Mistake by mistake, the rubble turned into a staircase nobody else could climb.", "climb", "stairs", "dark_gold"),
             SceneSpec("Stand on what tried to stop you. The view is higher from here.", "celebrate", "summit", "dawn_amber"),
-        ],
-    ),
-    StorySpec(
-        id="value-your-hours",
-        title="The Price You Never Get Back #Shorts",
-        hook="Watch where today goes",
-        description="You can earn money twice. You never spend the same hour twice. Guard your attention.",
-        tags=["time", "stickman", "focus", "discipline", "shorts"],
-        scenes=[
-            SceneSpec("He traded his brightest hours for cheap distractions that vanished by midnight.", "walk", "hourglass", "ember_red"),
-            SceneSpec("Then he watched the sand drop—and realized money returns, but hours never do.", "think", "hourglass", "storm_blue"),
-            SceneSpec("So he locked the noise out and protected two focused hours every single morning.", "sharpen", "hourglass", "dark_gold"),
-            SceneSpec("Guard your mornings. That's where your future is actually built.", "celebrate", "summit", "dawn_amber"),
-        ],
-    ),
-    StorySpec(
-        id="mountain-in-fog",
-        title="You Don't Need to See the Whole Mountain #Shorts",
-        hook="Just take the next step",
-        description="Overthinking the whole journey freezes you. Momentum only asks for the next visible step.",
-        tags=["action", "stickman", "clarity", "motivation", "shorts"],
-        scenes=[
-            SceneSpec("He stood frozen at the bottom, terrified because the summit was hidden in fog.", "think", "mountain", "storm_blue"),
-            SceneSpec("You don't need to see mile ten to walk mile one. Just look at the next stone.", "walk", "mountain", "dark_gold"),
-            SceneSpec("Step after step, the fog cleared—not before he moved, but because he moved.", "climb", "mountain", "dawn_amber"),
-            SceneSpec("Clarity follows action. Start moving before you feel ready.", "celebrate", "summit", "dark_gold"),
-        ],
-    ),
-    StorySpec(
-        id="nobody-is-coming",
-        title="The Day Everything Finally Changed #Shorts",
-        hook="Stop waiting for rescue",
-        description="Everything shifted the moment he stopped waiting for motivation and built a system.",
-        tags=["selfdiscipline", "stickman", "habits", "motivation", "shorts"],
-        scenes=[
-            SceneSpec("For years he waited for Monday, for luck, for somebody else to open the door.", "think", "none", "storm_blue"),
-            SceneSpec("Nothing changed until he realized nobody was coming to build his life for him.", "walk", "none", "ember_red"),
-            SceneSpec("No applause. Just waking up early, showing up daily, and keeping promises to himself.", "run", "stairs", "dark_gold"),
-            SceneSpec("Be the rescue you waited for. Start today.", "celebrate", "summit", "dawn_amber"),
         ],
     ),
 ]
@@ -136,13 +230,19 @@ def load_stories_from_json(path: Path) -> list[StorySpec]:
     for item in items:
         scenes = [
             SceneSpec(
-                narration=s["narration"],
+                narration=s.get("narration", ""),
                 action=s.get("action", "walk"),
                 prop=s.get("prop", "none"),
                 theme=s.get("theme", "dark_gold"),
                 caption=s.get("caption", ""),
                 min_duration=float(s.get("min_duration", 3.2)),
+                duration=float(s.get("duration", 4.2)),
                 second_character=bool(s.get("second_character", False)),
+                crowd_count=int(s.get("crowd_count", 0)),
+                label=s.get("label", ""),
+                speech_bubble=s.get("speech_bubble", ""),
+                weather=s.get("weather", "none"),
+                split_screen=s.get("split_screen"),
             )
             for s in item["scenes"]
         ]
@@ -156,6 +256,9 @@ def load_stories_from_json(path: Path) -> list[StorySpec]:
                 scenes=scenes,
                 voice=item.get("voice", "en-US-AndrewNeural"),
                 voice_rate=item.get("voice_rate", "+6%"),
+                mode=item.get("mode", "narrated"),
+                watermark=item.get("watermark", "@StickMindShorts"),
+                show_progress_bar=bool(item.get("show_progress_bar", False)),
             )
         )
     return stories
