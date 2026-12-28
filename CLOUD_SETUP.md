@@ -22,6 +22,10 @@ Open **Project Settings → Environment → Environment variables** in your Remo
 - `YOUTUBE_CLIENT_ID` — `client_id` from your Google Cloud OAuth JSON
 - `YOUTUBE_CLIENT_SECRET` — `client_secret` from your Google Cloud OAuth JSON
 - `YOUTUBE_REFRESH_TOKEN` — your OAuth2 refresh token
+- *(Optional, for automatic Facebook Page Reels crossposting)* `FACEBOOK_PAGE_ID` and `FACEBOOK_PAGE_ACCESS_TOKEN`
+
+And under **Network secrets**, allow these outbound domains for scheduled cloud automations:
+- `oauth2.googleapis.com, www.googleapis.com, youtubeanalytics.googleapis.com, speech.platform.bing.com, *.tts.speech.microsoft.com, graph.facebook.com, rupload.facebook.com`
 
 ### Two important YouTube OAuth checks
 1. **Scopes:** For full self-managing automation (uploading Shorts, reading views/retention analytics, and replying to viewer comments), authorize your refresh token with:

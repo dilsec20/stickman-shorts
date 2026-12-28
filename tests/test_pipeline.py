@@ -175,3 +175,33 @@ def test_analytics_report_assembly(monkeypatch):
     assert report["recent_videos"][0]["analytics"]["averageViewPercentage"] == 94.5
     assert len(report["unanswered_comments"]) == 1
     assert report["unanswered_comments"][0]["comment_id"] == "c1"
+
+
+def test_facebook_reel_params_and_dotenv(tmp_path: Path, monkeypatch):
+    from facebook_uploader import build_reel_finish_params, load_facebook_credentials
+
+    monkeypatch.delenv("FACEBOOK_PAGE_ID", raising=False)
+    monkeypatch.delenv("FB_PAGE_ID", raising=False)
+    monkeypatch.delenv("FACEBOOK_PAGE_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("FB_PAGE_ACCESS_TOKEN", raising=False)
+
+    env_path = tmp_path / ".env"
+    env_path.write_text("FACEBOOK_PAGE_ID=123456\nFACEBOOK_PAGE_ACCESS_TOKEN=tok_abc\n", encoding="utf-8")
+    creds = load_facebook_credentials(dotenv_path=env_path)
+    assert creds is not None
+    assert creds.page_id == "123456"
+    assert creds.access_token == "tok_abc"
+
+    now_utc = datetime(2026, 12, 28, 15, 30, tzinfo=timezone.utc)
+    params = build_reel_finish_params(
+        video_id="999",
+        title="Keep Going #Shorts",
+        description="Stay consistent.",
+        access_token="tok_abc",
+        publish_at_iso="2026-12-29T02:00:00Z",
+        now_utc=now_utc,
+    )
+    assert params["video_state"] == "SCHEDULED"
+    assert "scheduled_publish_time" in params
+    assert "#Shorts" not in params["title"]
+    assert "#Reels" in params["description"]

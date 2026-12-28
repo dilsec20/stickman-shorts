@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from facebook_uploader import load_facebook_credentials, upload_facebook_reel
 from stickman_engine import StorySpec, probe_duration, render_story_to_mp4
 from stories_bank import BUILTIN_STORIES, load_stories_from_json
 from youtube_uploader import load_credentials, upload_short
@@ -61,6 +62,7 @@ def main() -> None:
     parser.add_argument("--client-secret-file", type=Path, help="Optional local client_secret JSON file")
     parser.add_argument("--privacy", default="public", choices=["public", "unlisted", "private"])
     parser.add_argument("--schedule-ist", action="store_true", help="Schedule uploads for 07:30/13:30/19:30 IST")
+    parser.add_argument("--skip-facebook", action="store_true", help="Skip Facebook Page Reel crossposting even if configured")
     parser.add_argument("--dry-run", action="store_true", help="Render videos only without uploading to YouTube")
     args = parser.parse_args()
 
@@ -74,6 +76,7 @@ def main() -> None:
         else [None] * len(chosen)
     )
     creds = None if args.dry_run else load_credentials(args.client_secret_file)
+    fb_creds = None if (args.dry_run or args.skip_facebook) else load_facebook_credentials()
 
     run_records: list[dict[str, Any]] = []
     date_tag = datetime.now(IST).strftime("%Y-%m-%d")
@@ -104,6 +107,20 @@ def main() -> None:
             )
             record["upload"] = up
             print(f"[upload] {up['url']} (privacy={up['privacy_status']}, publishAt={up['publish_at']})")
+            if fb_creds is not None:
+                try:
+                    fb_up = upload_facebook_reel(
+                        video_path=mp4_path,
+                        title=story.title,
+                        description=story.description,
+                        creds=fb_creds,
+                        publish_at_iso=publish_at,
+                    )
+                    record["facebook_reel"] = fb_up
+                    print(f"[facebook] {fb_up['url']} (state={fb_up['video_state']})")
+                except Exception as exc:
+                    record["facebook_error"] = str(exc)
+                    print(f"[facebook-error] {exc}")
             history.setdefault("uploaded_ids", []).append(story.id)
 
         run_records.append(record)
