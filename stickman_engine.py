@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -98,6 +98,14 @@ class SceneSpec:
     min_duration: float = 3.2
     duration: float = 4.2
     second_character: bool = False
+    hero_gender: str = "man"
+    second_gender: str = "man"
+    hero_emotion: str = "none"
+    second_emotion: str = "none"
+    second_action: str = "think"
+    second_speech_bubble: str = ""
+    dof_blur: bool = False
+    transition: str = "crossfade"  # "crossfade" or "blink"
     crowd_count: int = 0
     label: str = ""
     speech_bubble: str = ""
@@ -106,6 +114,8 @@ class SceneSpec:
     vertical_split: dict[str, Any] | None = None
     multi_track: list[dict[str, Any]] | None = None
     counter: dict[str, Any] | None = None
+    quote_card: dict[str, Any] | None = None
+    thermometer: dict[str, Any] | None = None
 
 
 @dataclass
@@ -119,28 +129,34 @@ class StorySpec:
     voice: str = "en-US-AndrewNeural"
     voice_rate: str = "+6%"
     mode: str = "narrated"  # "narrated" or "visual"
-    music_style: str = "auto"  # "auto", "drone", "sad_piano", "tension_tick", "dark_pulse", "uplifting_dawn"
+    music_style: str = "auto"  # "auto", "drone", "sad_piano", "tension_tick", "dark_pulse", "uplifting_dawn", "heartbreak_comeback"
     watermark: str = "@StickMindShorts"
     show_progress_bar: bool = False
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
-def _find_font_path(bold: bool = True) -> str | None:
-    candidates = (
-        [
+def _find_font_path(bold: bool = True, serif_italic: bool = False) -> str | None:
+    if serif_italic:
+        candidates = [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf",
+            "C:/Windows/Fonts/georgiai.ttf",
+            "C:/Windows/Fonts/timesi.ttf",
+        ]
+    elif bold:
+        candidates = [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
             "C:/Windows/Fonts/arialbd.ttf",
             "C:/Windows/Fonts/segoeuib.ttf",
         ]
-        if bold
-        else [
+    else:
+        candidates = [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
             "C:/Windows/Fonts/arial.ttf",
             "C:/Windows/Fonts/segoeui.ttf",
         ]
-    )
     for path in candidates:
         if os.path.exists(path):
             return path
@@ -150,8 +166,8 @@ def _find_font_path(bold: bool = True) -> str | None:
 FontType = ImageFont.FreeTypeFont | ImageFont.ImageFont
 
 
-def load_font(size: int, bold: bool = True) -> FontType:
-    path = _find_font_path(bold=bold)
+def load_font(size: int, bold: bool = True, serif_italic: bool = False) -> FontType:
+    path = _find_font_path(bold=bold, serif_italic=serif_italic)
     if path:
         return ImageFont.truetype(path, size=size)
     return ImageFont.load_default()
@@ -175,23 +191,23 @@ def _joint(origin: tuple[float, float], angle_deg: float, length: float) -> tupl
     return (origin[0] + math.sin(rad) * length, origin[1] + math.cos(rad) * length)
 
 
-def build_background_cache(theme_name: str, height: int = HEIGHT) -> Image.Image:
-    """Create a cached vertical gradient + spotlight background."""
+def build_background_cache(theme_name: str, width: int = WIDTH, height: int = HEIGHT) -> Image.Image:
+    """Create a cached gradient + spotlight background for any target resolution."""
     theme = THEMES.get(theme_name, THEMES["dark_gold"])
     y = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None]
     top = np.array(theme["bg_top"], dtype=np.float32)
     bot = np.array(theme["bg_bottom"], dtype=np.float32)
     grad = top * (1.0 - y[..., None]) + bot * y[..., None]
 
-    yy, xx = np.mgrid[0:height, 0:WIDTH].astype(np.float32)
-    dx = (xx - WIDTH * 0.5) / (WIDTH * 0.55)
+    yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
+    dx = (xx - width * 0.5) / (width * 0.55)
     dy = (yy - height * 0.44) / (height * 0.36)
     dist2 = dx * dx + dy * dy
     spot = np.exp(-dist2 * 1.45)[..., None] * 0.24
     glow = np.array(theme["glow"], dtype=np.float32)
     img_arr = np.clip(grad + glow * spot, 0, 255)
 
-    vx = (xx - WIDTH * 0.5) / (WIDTH * 0.6)
+    vx = (xx - width * 0.5) / (width * 0.6)
     vy = (yy - height * 0.5) / (height * 0.6)
     vig = np.clip(1.0 - 0.40 * (vx * vx + vy * vy), 0.42, 1.0)[..., None]
     img_arr = np.clip(img_arr * vig, 0, 255).astype(np.uint8)
@@ -436,11 +452,20 @@ def _draw_capsule_limb(
     fill_color: tuple[int, int, int],
     outline_color: tuple[int, int, int],
     width: int,
+    rim_color: tuple[int, int, int] | None = None,
+    rim_offset: tuple[float, float] = (-2.0, -2.0),
 ) -> None:
-    """Draw a smooth capsule-style stickman limb with thin dark contrast outline."""
+    """Draw a smooth capsule-style stickman limb with contrast outline and optional 2px rim light."""
     outer_w = width + 5
     r_out = outer_w * 0.5
     r_in = width * 0.5
+    if rim_color is not None:
+        rp1 = (p1[0] + rim_offset[0], p1[1] + rim_offset[1])
+        rp2 = (p2[0] + rim_offset[0], p2[1] + rim_offset[1])
+        draw.line([rp1, rp2], fill=rim_color, width=outer_w)
+        draw.ellipse([rp1[0] - r_out, rp1[1] - r_out, rp1[0] + r_out, rp1[1] + r_out], fill=rim_color)
+        draw.ellipse([rp2[0] - r_out, rp2[1] - r_out, rp2[0] + r_out, rp2[1] + r_out], fill=rim_color)
+
     draw.line([p1, p2], fill=outline_color, width=outer_w)
     draw.ellipse([p1[0] - r_out, p1[1] - r_out, p1[0] + r_out, p1[1] + r_out], fill=outline_color)
     draw.ellipse([p2[0] - r_out, p2[1] - r_out, p2[0] + r_out, p2[1] + r_out], fill=outline_color)
@@ -448,6 +473,120 @@ def _draw_capsule_limb(
     draw.line([p1, p2], fill=fill_color, width=width)
     draw.ellipse([p1[0] - r_in, p1[1] - r_in, p1[0] + r_in, p1[1] + r_in], fill=fill_color)
     draw.ellipse([p2[0] - r_in, p2[1] - r_in, p2[0] + r_in, p2[1] + r_in], fill=fill_color)
+
+
+def _draw_face_expression(
+    draw: ImageDraw.ImageDraw,
+    head_center: tuple[float, float],
+    head_r: float,
+    facing: int,
+    emotion: str,
+    t_sec: float,
+    scale: float,
+    head_color: tuple[int, int, int],
+    accent: tuple[int, int, int],
+) -> None:
+    """Draw expressive eyes, tilted floating eyebrows, and emotion cues (teardrop, fire glint)."""
+    if emotion in ("none", "") or head_r < 12:
+        return
+
+    norm = emotion.lower().strip()
+    if norm == "determined":
+        norm = "focused"
+
+    # Shift eyes slightly toward facing direction
+    cx = head_center[0] + facing * head_r * 0.22
+    cy = head_center[1] + head_r * 0.04
+    eye_sep = head_r * 0.34
+    lx = cx - eye_sep * 0.85
+    rx = cx + eye_sep * 0.85
+
+    is_light_head = (head_color[0] + head_color[1] + head_color[2]) > 380
+    eye_fill = (16, 18, 28) if is_light_head else (240, 246, 255)
+    brow_color = (18, 20, 30) if is_light_head else (242, 246, 255)
+    catchlight = (255, 255, 255) if is_light_head else (22, 28, 42)
+    if norm == "angry":
+        brow_color = (225, 58, 66)
+    elif norm == "winning":
+        brow_color = (210, 148, 24) if is_light_head else accent
+
+    blink_closed = (t_sec % 3.6) > 3.48
+
+    # Eye vertical scale and brow geometry per emotion
+    ew = max(2.5, head_r * 0.14)
+    eh = max(3.5, head_r * 0.21)
+    brow_y = cy - head_r * 0.34
+    brow_tilt = 0.0  # positive tilts outer end up (sad), negative tilts inner end down (angry)
+
+    if norm in ("sad", "heartbroken"):
+        eh = head_r * 0.17
+        brow_tilt = -5.5 * scale
+    elif norm == "angry":
+        eh = head_r * 0.16
+        brow_tilt = 6.5 * scale
+        brow_y += 2.0 * scale
+    elif norm == "focused":
+        eh = head_r * 0.14
+        brow_tilt = 3.5 * scale
+        brow_y += 3.0 * scale
+    elif norm == "shocked":
+        ew = head_r * 0.17
+        eh = head_r * 0.26
+        brow_y -= 6.5 * scale
+        brow_tilt = -1.5 * scale
+    elif norm in ("happy", "winning"):
+        ew = head_r * 0.16
+        eh = head_r * 0.20
+        brow_y -= 4.0 * scale
+        brow_tilt = -2.0 * scale
+
+    for side, ex in ((-1, lx), (1, rx)):
+        if blink_closed and norm not in ("shocked",):
+            draw.line([(ex - ew, cy), (ex + ew, cy)], fill=eye_fill, width=max(2, int(3.5 * scale)))
+        elif norm == "happy":
+            # Joyful upward crescent eye
+            draw.arc(
+                [ex - ew * 1.1, cy - eh * 0.7, ex + ew * 1.1, cy + eh * 0.9],
+                start=190,
+                end=350,
+                fill=eye_fill,
+                width=max(2, int(4 * scale)),
+            )
+        else:
+            draw.ellipse([ex - ew, cy - eh, ex + ew, cy + eh], fill=eye_fill)
+            # Crisp catchlight dot
+            cr = max(1.2, ew * 0.36)
+            draw.ellipse([ex - cr * 0.4, cy - eh * 0.45 - cr, ex + cr * 1.2, cy - eh * 0.45 + cr * 0.6], fill=catchlight)
+            if norm == "winning":
+                # Subtle golden determination spark on lower eye
+                draw.ellipse([ex - cr * 0.6, cy + eh * 0.2, ex + cr * 0.6, cy + eh * 0.2 + cr * 1.1], fill=accent)
+
+        # Floating tilted pill eyebrow
+        bw = head_r * 0.20
+        inner_dy = brow_tilt if side < 0 else -brow_tilt
+        outer_dy = -brow_tilt if side < 0 else brow_tilt
+        p_a = (ex - bw, brow_y + (outer_dy if side < 0 else inner_dy) * 0.5)
+        p_b = (ex + bw, brow_y + (inner_dy if side < 0 else outer_dy) * 0.5)
+        draw.line([p_a, p_b], fill=brow_color, width=max(2, int(4.5 * scale)))
+
+    if norm in ("sad", "heartbroken"):
+        drop_off = (t_sec * 18.0) % (12.0 * scale)
+        tx = rx if facing >= 0 else lx
+        ty = cy + eh + 4 * scale + drop_off * 0.45
+        tr = max(2.2, 4.0 * scale)
+        draw.ellipse([tx - tr, ty - tr, tx + tr, ty + tr * 1.35], fill=(98, 194, 255))
+
+    if norm == "heartbroken":
+        # Subtle trembling crimson pain ring behind/around forehead
+        pulse = 0.5 + 0.5 * math.sin(t_sec * 8.0)
+        rc = (int(220 * pulse + 35), 48, 64)
+        draw.arc(
+            [head_center[0] - head_r * 1.15, head_center[1] - head_r * 1.15, head_center[0] + head_r * 1.15, head_center[1] + head_r * 1.15],
+            start=210,
+            end=330,
+            fill=rc,
+            width=max(2, int(3 * scale)),
+        )
 
 
 def _draw_stickman(
@@ -464,8 +603,10 @@ def _draw_stickman(
     prop_item: str = "none",
     is_hero: bool = True,
     blindfolded: bool = False,
+    gender: str = "man",
+    emotion: str = "none",
 ) -> tuple[float, float, float, float]:
-    """Draw an articulated faceless stickman. Returns (hand_x, hand_y, head_x, head_y)."""
+    """Draw an articulated stickman with optional gender styling, rim highlight & expression."""
     limb_w = max(8, int(16 * scale))
     torso_w = max(11, int(21 * scale))
     head_r = 34 * scale
@@ -492,28 +633,68 @@ def _draw_stickman(
     r_hand = _joint(r_elb, pose["sh_r"] + pose["elb_r"], forearm)
 
     outline = (14, 16, 22)
+    rim = accent if is_hero else (130, 140, 162)
+    rim_off = (-2.0 * facing, -2.0)
 
-    # Ground shadow + subtle hero aura behind head/torso
+    # Ground shadow + hero emotional aura behind head/torso
     shadow_w = 58 * scale
     draw.ellipse([base_x - shadow_w, ground_y - 10, base_x + shadow_w, ground_y + 12], fill=(8, 10, 14))
     if is_hero:
         aura_r = 88 * scale
+        aura_col = (210, 56, 72) if emotion == "heartbroken" else (accent[0] // 3, accent[1] // 3, accent[2] // 3)
+        if emotion == "winning":
+            aura_r = (94 + 8 * math.sin(t_sec * 5.0)) * scale
+            aura_col = (accent[0] // 2, accent[1] // 2, accent[2] // 2)
         draw.ellipse(
             [head_center[0] - aura_r, head_center[1] - aura_r, head_center[0] + aura_r, head_center[1] + aura_r],
-            outline=(accent[0] // 3, accent[1] // 3, accent[2] // 3),
+            outline=aura_col,
             width=max(2, int(4 * scale)),
         )
 
-    # Back limbs -> torso -> head -> front limbs
-    for p1, p2 in [(pelvis, l_knee), (l_knee, l_foot), (neck, l_elb), (l_elb, l_hand)]:
-        _draw_capsule_limb(draw, p1, p2, color, outline, limb_w)
+    # Girl character subtle silhouette cue: ponytail behind head (drawn behind head/torso)
+    if gender == "girl":
+        sway = math.sin(t_sec * 5.0) * 5.0 * scale
+        tie_x = head_center[0] - facing * head_r * 0.96
+        tie_y = head_center[1] - head_r * 0.18
+        tail_mid = (tie_x - facing * 22 * scale, tie_y + 22 * scale + sway * 0.5)
+        tail_tip = (tie_x - facing * 34 * scale, tie_y + 52 * scale + sway)
+        _draw_capsule_limb(draw, (tie_x, tie_y), tail_mid, color, outline, max(6, int(13 * scale)), rim_color=rim, rim_offset=rim_off)
+        _draw_capsule_limb(draw, tail_mid, tail_tip, color, outline, max(4, int(9 * scale)), rim_color=rim, rim_offset=rim_off)
+        # Hair tie accent
+        draw.ellipse([tie_x - 6 * scale, tie_y - 6 * scale, tie_x + 6 * scale, tie_y + 6 * scale], fill=accent, outline=outline, width=2)
 
-    _draw_capsule_limb(draw, pelvis, neck, color, outline, torso_w)
+    # Back limbs -> torso (+ subtle flared tunic for girl) -> head -> front limbs
+    for p1, p2 in [(pelvis, l_knee), (l_knee, l_foot), (neck, l_elb), (l_elb, l_hand)]:
+        _draw_capsule_limb(draw, p1, p2, color, outline, limb_w, rim_color=rim, rim_offset=rim_off)
+
+    if gender == "girl":
+        waist = (pelvis[0] * 0.65 + neck[0] * 0.35, pelvis[1] * 0.65 + neck[1] * 0.35)
+        hem_y = pelvis[1] + 22 * scale
+        hem_w = 34 * scale
+        skirt = [
+            (waist[0] - torso_w * 0.45, waist[1]),
+            (waist[0] + torso_w * 0.45, waist[1]),
+            (pelvis[0] + hem_w, hem_y),
+            (pelvis[0] - hem_w, hem_y),
+        ]
+        draw.polygon(skirt, fill=color, outline=outline)
+        draw.line([(pelvis[0] - hem_w, hem_y), (pelvis[0] + hem_w, hem_y)], fill=accent, width=max(2, int(3 * scale)))
+
+    _draw_capsule_limb(draw, pelvis, neck, color, outline, torso_w, rim_color=rim, rim_offset=rim_off)
 
     for p1, p2 in [(pelvis, r_knee), (r_knee, r_foot), (neck, r_elb), (r_elb, r_hand)]:
-        _draw_capsule_limb(draw, p1, p2, color, outline, limb_w)
+        _draw_capsule_limb(draw, p1, p2, color, outline, limb_w, rim_color=rim, rim_offset=rim_off)
 
-    # Head
+    # Head with thin rim halo
+    draw.ellipse(
+        [
+            head_center[0] - head_r - 3 + rim_off[0],
+            head_center[1] - head_r - 3 + rim_off[1],
+            head_center[0] + head_r + 3 + rim_off[0],
+            head_center[1] + head_r + 3 + rim_off[1],
+        ],
+        fill=rim,
+    )
     draw.ellipse(
         [
             head_center[0] - head_r - 3,
@@ -531,7 +712,7 @@ def _draw_stickman(
             head_center[1] + head_r,
         ],
         fill=color,
-        outline=accent if is_hero else (75, 82, 96),
+        outline=accent if is_hero else (86, 94, 112),
         width=max(2, int(3 * scale)),
     )
 
@@ -553,6 +734,9 @@ def _draw_stickman(
             fill=(230, 56, 68),
             width=max(6, int(10 * scale)),
         )
+
+    if not blindfolded:
+        _draw_face_expression(draw, head_center, head_r, facing, emotion, t_sec, scale, color, accent)
 
     # Hand-held props
     if prop_item in ("rock_wall", "diamonds") or action == "dig":
@@ -721,6 +905,136 @@ def _draw_environment_prop(
         for bx, bw, bh in [(60, 140, 160), (210, 130, 210), (740, 150, 190), (900, 140, 140)]:
             draw.rectangle([bx, ground_y - bh, bx + bw, ground_y], fill=(22, 24, 34))
         draw.rectangle([0, ground_y - 20, WIDTH, ground_y], fill=(38, 40, 52))
+    elif prop == "heart_break":
+        # Suspended glowing heart that splits with jagged lightning crack and shards
+        cx, cy = 540.0, ground_y - 620.0
+        beat = 1.0 + (0.08 * abs(math.sin(t_sec * 6.5)) if progress < 0.35 else 0.0)
+        crack_t = _clamp((progress - 0.30) / 0.35, 0.0, 1.0)
+        split = 24.0 * _ease_in_out(crack_t)
+        hr = 54.0 * beat
+        l_col = (232, 54, 74) if crack_t < 0.7 else (150, 44, 62)
+        for sign in (-1, 1):
+            ox = cx + sign * split
+            draw.ellipse([ox - (hr if sign < 0 else hr * 0.25), cy - hr * 0.55, ox + (hr * 0.25 if sign < 0 else hr), cy + hr * 0.45], fill=l_col)
+            tri = [(ox - hr * 0.85, cy + hr * 0.05), (ox, cy + hr * 1.15), (ox, cy - hr * 0.1)] if sign < 0 else [(ox + hr * 0.85, cy + hr * 0.05), (ox, cy + hr * 1.15), (ox, cy - hr * 0.1)]
+            draw.polygon(tri, fill=l_col)
+        if crack_t > 0.05:
+            bolt = [(cx - 4, cy - hr * 0.5), (cx + 12, cy - hr * 0.1), (cx - 10, cy + hr * 0.35), (cx + 4, cy + hr * 1.15)]
+            draw.line(bolt, fill=(255, 224, 150), width=4)
+            # Falling ember heart shards
+            for s_idx in range(5):
+                sy = cy + hr * 0.5 + crack_t * (140.0 + s_idx * 42.0)
+                sx = cx + (s_idx - 2) * (22.0 + crack_t * 28.0)
+                draw.polygon([(sx, sy - 8), (sx + 8, sy), (sx, sy + 8), (sx - 8, sy)], fill=(255, 118, 128))
+
+
+def _draw_translucent_lighting(
+    frame: Image.Image,
+    prop: str,
+    ground_y: float,
+    t_sec: float,
+    theme: dict[str, tuple[int, int, int]],
+) -> Image.Image:
+    """Composite translucent polygonal lamp cones and volumetric beams in RGBA before RGB conversion."""
+    if prop not in ("streetlamp_rain", "desk_books", "summit", "sunbeam", "rooftop_sunrise"):
+        return frame
+
+    overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    glow = theme["glow"]
+    flicker = 0.88 + 0.12 * math.sin(t_sec * 11.0)
+
+    if prop == "streetlamp_rain":
+        lx = 790
+        a1 = int(56 * flicker)
+        a2 = int(34 * flicker)
+        odraw.polygon([(lx - 90, ground_y - 528), (lx - 60, ground_y - 528), (lx + 10, ground_y), (lx - 260, ground_y)], fill=(255, 218, 130, a1))
+        odraw.polygon([(lx - 82, ground_y - 528), (lx - 68, ground_y - 528), (lx - 35, ground_y), (lx - 170, ground_y)], fill=(255, 240, 185, a2))
+    elif prop == "desk_books":
+        odraw.polygon([(580, ground_y - 235), (650, ground_y - 235), (725, ground_y - 95), (505, ground_y - 95)], fill=(120, 238, 162, 54))
+    else:
+        odraw.polygon([(440, 40), (640, 40), (850, ground_y), (230, ground_y)], fill=(glow[0], glow[1], glow[2], 42))
+
+    return Image.alpha_composite(frame.convert("RGBA"), overlay).convert("RGB")
+
+
+def _draw_quote_card(
+    frame: Image.Image,
+    quote_card: dict[str, Any],
+    progress: float,
+    accent: tuple[int, int, int],
+) -> Image.Image:
+    """Render an obsidian black italic serif opening/closing quote card with smooth fade."""
+    card = Image.new("RGB", (WIDTH, HEIGHT), (7, 8, 12))
+    cdraw = ImageDraw.Draw(card)
+    fade = min(_clamp(progress * 4.2, 0.0, 1.0), _clamp((1.0 - progress) * 5.0 + 0.35, 0.0, 1.0))
+    quote_text = str(quote_card.get("text", "")).strip()
+    author_text = str(quote_card.get("author", "")).strip().upper()
+
+    # Subtle obsidian frame + faint accent corner rules
+    margin = 76
+    dim_acc = (int(accent[0] * fade * 0.45), int(accent[1] * fade * 0.45), int(accent[2] * fade * 0.45))
+    cdraw.rectangle([margin, margin + 220, WIDTH - margin, HEIGHT - margin - 260], outline=dim_acc, width=2)
+
+    if quote_text:
+        q_font = load_font(54, bold=False, serif_italic=True)
+        lines = _wrap_text(cdraw, f"“{quote_text}”", q_font, WIDTH - 200)[:5]
+        line_h = 74
+        total_h = len(lines) * line_h
+        y = (HEIGHT - total_h) // 2 - 40
+        txt_col = (int(246 * fade), int(246 * fade), int(250 * fade))
+        for ln in lines:
+            tw = cdraw.textbbox((0, 0), ln, font=q_font)[2]
+            cdraw.text(((WIDTH - tw) // 2, y), ln, font=q_font, fill=txt_col)
+            y += line_h
+
+        cdraw.line([(WIDTH // 2 - 70, y + 26), (WIDTH // 2 + 70, y + 26)], fill=(int(accent[0] * fade), int(accent[1] * fade), int(accent[2] * fade)), width=4)
+        if author_text:
+            a_font = load_font(30, bold=True)
+            aw = cdraw.textbbox((0, 0), author_text, font=a_font)[2]
+            cdraw.text(((WIDTH - aw) // 2, y + 52), author_text, font=a_font, fill=(int(accent[0] * fade), int(accent[1] * fade), int(accent[2] * fade)))
+
+    return card
+
+
+def _draw_thermometer_hud(
+    frame: Image.Image,
+    thermometer: dict[str, Any],
+    progress: float,
+    t_sec: float,
+    theme: dict[str, tuple[int, int, int]],
+) -> Image.Image:
+    """Draw a sleek vertical glowing emotional/energy thermometer HUD gauge on left edge."""
+    overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+
+    lbl = str(thermometer.get("label", "FOCUS")).upper()[:14]
+    start_val = float(thermometer.get("start", 20))
+    end_val = float(thermometer.get("end", 95))
+    val = _clamp(_lerp(start_val, end_val, _ease_in_out(progress)), 0.0, 100.0)
+    tone = str(thermometer.get("color", "gold")).lower()
+    fill_rgb = (238, 62, 78) if tone == "red" else (78, 178, 255) if tone == "blue" else theme["accent"]
+
+    x0, x1 = 76, 114
+    y0, y1 = 440, 880
+    odraw.rounded_rectangle([x0 - 16, y0 - 66, x1 + 98, y1 + 70], radius=22, fill=(10, 12, 18, 165), outline=(92, 98, 118, 180), width=2)
+    odraw.rounded_rectangle([x0, y0, x1, y1], radius=19, fill=(22, 26, 36, 220), outline=(140, 148, 172, 210), width=3)
+
+    fill_h = int((y1 - y0 - 12) * (val / 100.0))
+    if fill_h > 4:
+        pulse = int(20 * math.sin(t_sec * 6.0))
+        bar_col = (min(255, max(0, fill_rgb[0] + pulse)), min(255, max(0, fill_rgb[1] + pulse // 2)), fill_rgb[2], 235)
+        odraw.rounded_rectangle([x0 + 6, y1 - 6 - fill_h, x1 - 6, y1 - 6], radius=13, fill=bar_col)
+
+    if val > 80.0 and tone == "red":
+        odraw.line([(x0 + 4, y0 + 55), (x1 - 4, y0 + 82), (x0 + 10, y0 + 115)], fill=(255, 240, 190, 230), width=3)
+
+    fnt_pct = load_font(34, bold=True)
+    fnt_lbl = load_font(22, bold=True)
+    odraw.text((x0 + 46, y0 + (y1 - y0) // 2 - 22), f"{int(round(val))}%", font=fnt_pct, fill=(fill_rgb[0], fill_rgb[1], fill_rgb[2], 255))
+    odraw.text((x0 - 4, y0 - 44), lbl, font=fnt_lbl, fill=(236, 240, 248, 240))
+
+    return Image.alpha_composite(frame.convert("RGBA"), overlay).convert("RGB")
 
 
 def _draw_weather_and_particles(
@@ -1057,6 +1371,20 @@ def render_scene_frame(
     theme = THEMES.get(scene.theme, THEMES["dark_gold"])
     progress = _clamp(scene_t / max(scene_duration, 0.01), 0.0, 1.0)
     frame = bg_cache.copy()
+
+    if scene.quote_card:
+        frame = _draw_quote_card(frame, scene.quote_card, progress, theme["accent"])
+        draw = ImageDraw.Draw(frame)
+        if show_progress_bar:
+            bar_w = int((WIDTH - 160) * progress)
+            draw.rectangle([80, 120, WIDTH - 80, 128], fill=(42, 46, 58))
+            draw.rectangle([80, 120, 80 + bar_w, 128], fill=theme["accent"])
+        if watermark:
+            wm_font = load_font(28, bold=False)
+            wb = draw.textbbox((0, 0), watermark, font=wm_font)
+            draw.text(((WIDTH - (wb[2] - wb[0])) // 2, 1660), watermark, font=wm_font, fill=(130, 136, 150))
+        return frame
+
     draw = ImageDraw.Draw(frame)
 
     burst: tuple[float, float] | None = None
@@ -1073,6 +1401,10 @@ def render_scene_frame(
             draw.line([(0, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=4)
 
         _draw_environment_prop(draw, scene.prop, ground_y, scene_t, progress, theme)
+        frame = _draw_translucent_lighting(frame, scene.prop, ground_y, scene_t, theme)
+        if scene.dof_blur:
+            frame = frame.filter(ImageFilter.GaussianBlur(radius=5.5))
+        draw = ImageDraw.Draw(frame)
 
         # Optional crowd of muted gray NPC stickmen
         if scene.crowd_count > 0:
@@ -1103,23 +1435,43 @@ def render_scene_frame(
         else:
             char_x = 480.0
 
-        # Optional secondary rival/teacher/recipient character
         if scene.second_character:
-            sec_x = char_x + 175.0 if scene.action == "give_umbrella" else char_x - 210.0
-            sec_act = "bow" if scene.action == "give_umbrella" else "think"
-            _draw_stickman(
+            if scene.second_emotion == "shocked":
+                sec_x = 290.0
+                sec_facing = 1
+                char_x = 650.0
+            elif scene.second_action == "walk_away_sad" or scene.hero_emotion == "heartbroken":
+                sec_x = 710.0
+                sec_facing = 1 if scene.second_action == "walk_away_sad" else -1
+                if scene.action not in ("walk", "run"):
+                    char_x = 340.0
+            elif scene.action == "give_umbrella":
+                sec_x = char_x + 175.0
+                sec_facing = -1
+            else:
+                sec_x = char_x - 210.0
+                sec_facing = 1
+
+            sec_act = "bow" if scene.action == "give_umbrella" else scene.second_action
+            sec_color = (232, 224, 240) if scene.second_gender == "girl" else theme["npc"]
+            sec_accent = (242, 130, 168) if scene.second_gender == "girl" else theme["npc"]
+            _, _, shx, shy = _draw_stickman(
                 draw,
                 sec_x,
                 ground_y,
                 sec_act,
                 scene_t + 0.5,
                 progress,
-                scale=1.14,
-                color=theme["npc"],
-                accent=theme["npc"],
-                facing=-1 if scene.action == "give_umbrella" else 1,
+                scale=1.18 if scene.second_gender == "girl" else 1.14,
+                color=sec_color,
+                accent=sec_accent,
+                facing=sec_facing,
                 is_hero=False,
+                gender=scene.second_gender,
+                emotion=scene.second_emotion,
             )
+            if scene.second_speech_bubble:
+                _draw_speech_bubble(draw, scene.second_speech_bubble, shx, shy)
 
         hx, hy, head_x, head_y = _draw_stickman(
             draw=draw,
@@ -1134,6 +1486,8 @@ def render_scene_frame(
             facing=1,
             prop_item=scene.prop,
             is_hero=True,
+            gender=scene.hero_gender,
+            emotion=scene.hero_emotion,
         )
         if scene.action in ("dig", "sharpen", "breakthrough", "celebrate", "stand_tall"):
             burst = (hx, hy)
@@ -1152,9 +1506,14 @@ def render_scene_frame(
             draw.text(((WIDTH - lw) // 2, 515), c_lbl, font=lbl_fnt, fill=(235, 240, 248))
 
         if scene.label:
-            _draw_concept_label(draw, scene.label, char_x, head_y - 115, color=theme["accent"])
+            lbl_y = head_y - (168 if scene.action in ("celebrate", "stand_tall", "breakthrough") else 138)
+            _draw_concept_label(draw, scene.label, char_x, lbl_y, color=theme["accent"])
         if scene.speech_bubble:
             _draw_speech_bubble(draw, scene.speech_bubble, head_x, head_y)
+
+    if scene.thermometer:
+        frame = _draw_thermometer_hud(frame, scene.thermometer, progress, scene_t, theme)
+        draw = ImageDraw.Draw(frame)
 
     _draw_weather_and_particles(draw, scene_t, theme, scene.weather, burst_origin=burst)
 
@@ -1162,8 +1521,9 @@ def render_scene_frame(
         _draw_silent_subtitle(draw, scene.subtitle)
 
     caption_text = scene.caption or scene.narration
-    if caption_text or (hook and show_progress_bar and not scene.multi_track):
-        _draw_captions(draw, caption_text, hook, progress, theme["accent"], show_hook=bool(caption_text) and not scene.multi_track)
+    show_hook_banner = bool(hook) and not scene.multi_track and not scene.vertical_split
+    if caption_text or show_hook_banner:
+        _draw_captions(draw, caption_text, hook, progress, theme["accent"], show_hook=show_hook_banner)
 
     if show_progress_bar:
         bar_w = int((WIDTH - 160) * progress)
@@ -1388,6 +1748,38 @@ def synthesize_ambient_wav(
         tick_phase = (t * 2.0) % 1.0
         tick = np.exp(-tick_phase * 48.0) * np.sin(2.0 * np.pi * 1450.0 * t) * 0.42
         sig = sig + tick
+    elif style == "heartbreak_comeback":
+        # Dynamic 2-act score: sparse minor piano heartbreak ache -> bass drop & triumphant victory chords
+        split_idx = int(n_samples * 0.48)
+        sig = np.zeros(n_samples, dtype=np.float32)
+
+        # Act 1: Minor piano ache
+        minor_notes = [220.0, 261.63, 329.63, 196.0, 174.61, 220.0]
+        step_dur = 0.65
+        for idx in range(int(duration_sec / step_dur) + 1):
+            t0 = idx * step_dur
+            s_idx = int(t0 * sample_rate)
+            if s_idx >= split_idx:
+                break
+            freq = minor_notes[idx % len(minor_notes)]
+            lt = t[s_idx:split_idx] - t0
+            env = np.exp(-lt * 2.8) * (1.0 - np.exp(-lt * 55.0))
+            tone = 0.60 * np.sin(2.0 * np.pi * freq * lt) + 0.22 * np.sin(np.pi * freq * lt)
+            sig[s_idx:split_idx] += tone * env * 0.52
+
+        # Act 2: Heartbeat rise -> punchy triumph pulse + golden octave chords
+        if split_idx < n_samples:
+            t_act2 = t[split_idx:] - t[split_idx]
+            swell2 = np.linspace(0.65, 1.35, n_samples - split_idx, dtype=np.float32)
+            beat_phase = (t_act2 * 1.65) % 1.0
+            kick = np.exp(-beat_phase * 15.0) * np.sin(2.0 * np.pi * 58.0 * t_act2) * 0.62
+            chords = (
+                0.38 * np.sin(2.0 * np.pi * 130.81 * t_act2)
+                + 0.30 * np.sin(2.0 * np.pi * 196.00 * t_act2)
+                + 0.24 * np.sin(2.0 * np.pi * 261.63 * t_act2)
+                + 0.16 * np.sin(2.0 * np.pi * 392.00 * t_act2)
+            )
+            sig[split_idx:] = (chords + kick) * swell2
     elif style == "uplifting_dawn":
         # Warm swelling major/sus4 chord progression
         swell = np.linspace(0.55, 1.35, n_samples, dtype=np.float32)
@@ -1591,7 +1983,20 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
                             watermark=story.watermark,
                             show_progress_bar=story.show_progress_bar,
                         )
-                        if prev_last_frame is not None and f_idx < blend_frames:
+                        if prev_last_frame is not None and sc.transition == "blink" and f_idx < 8:
+                            if f_idx < 4:
+                                closedness = (f_idx + 1) / 4.0
+                                frame_base = prev_last_frame.copy()
+                            else:
+                                closedness = 1.0 - (f_idx - 3) / 4.0
+                                frame_base = img.copy()
+                            lid_h = int((HEIGHT * 0.52) * closedness)
+                            if lid_h > 0:
+                                bdraw = ImageDraw.Draw(frame_base)
+                                bdraw.rectangle([0, 0, WIDTH, lid_h], fill=(6, 7, 10))
+                                bdraw.rectangle([0, HEIGHT - lid_h, WIDTH, HEIGHT], fill=(6, 7, 10))
+                            img = frame_base
+                        elif prev_last_frame is not None and f_idx < blend_frames:
                             alpha = (f_idx + 1) / (blend_frames + 1)
                             img = Image.blend(prev_last_frame, img, alpha)
                         proc.stdin.write(img.tobytes())

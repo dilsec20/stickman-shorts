@@ -130,10 +130,84 @@ def test_variety_modes_and_music_styles(tmp_path: Path):
             )
             assert frame.size == (WIDTH, HEIGHT)
 
-    for idx, style in enumerate(["sad_piano", "tension_tick", "dark_pulse", "uplifting_dawn", "drone"]):
+    for idx, style in enumerate(["sad_piano", "tension_tick", "dark_pulse", "uplifting_dawn", "heartbreak_comeback", "drone"]):
         wav_path = tmp_path / f"music_{idx}.wav"
         synthesize_ambient_wav(wav_path, duration_sec=2.0, music_style=style, has_rain=(style == "sad_piano"))
         assert wav_path.exists() and wav_path.stat().st_size > 1000
+
+
+def test_expressions_gender_dof_quote_and_thermometer(tmp_path: Path):
+    heartbreak_story = next(s for s in BUILTIN_STORIES if s.id == "she-walked-away-he-built-an-empire")
+    for idx, sc in enumerate(heartbreak_story.scenes):
+        frame = render_scene_frame(
+            build_background_cache(sc.theme),
+            sc,
+            hook=heartbreak_story.hook,
+            scene_t=min(1.6, sc.duration * 0.5),
+            scene_duration=sc.duration,
+            watermark=heartbreak_story.watermark,
+            show_progress_bar=heartbreak_story.show_progress_bar,
+        )
+        assert frame.size == (WIDTH, HEIGHT)
+        assert frame.mode == "RGB"
+        assert frame.getextrema() != ((0, 0), (0, 0), (0, 0))
+
+    for emo in ("sad", "heartbroken", "angry", "focused", "determined", "shocked", "happy", "winning"):
+        sc_emo = SceneSpec(
+            action="think",
+            prop="streetlamp_rain",
+            theme="rainy_slate",
+            hero_gender="girl",
+            hero_emotion=emo,
+            second_character=True,
+            second_gender="man",
+            second_emotion="shocked",
+            second_action="walk_away_sad",
+            second_speech_bubble="WAIT...",
+            dof_blur=True,
+            thermometer={"label": "DRIVE", "start": 10, "end": 95, "color": "gold"},
+        )
+        fr = render_scene_frame(build_background_cache("rainy_slate"), sc_emo, hook="WATCH THIS", scene_t=1.2, scene_duration=3.0)
+        assert fr.size == (WIDTH, HEIGHT)
+
+    json_round = [
+        {
+            "id": "roundtrip-expr",
+            "title": "Roundtrip Expr #Shorts",
+            "mode": "visual",
+            "music_style": "heartbreak_comeback",
+            "scenes": [
+                {
+                    "action": "kneel",
+                    "prop": "heart_break",
+                    "theme": "ember_red",
+                    "duration": 3.0,
+                    "hero_gender": "man",
+                    "hero_emotion": "heartbroken",
+                    "second_character": True,
+                    "second_gender": "girl",
+                    "second_emotion": "angry",
+                    "second_action": "walk_away_sad",
+                    "second_speech_bubble": "BYE.",
+                    "dof_blur": True,
+                    "transition": "blink",
+                    "thermometer": {"label": "PAIN", "start": 20, "end": 95, "color": "red"},
+                },
+                {
+                    "theme": "dark_gold",
+                    "duration": 2.5,
+                    "quote_card": {"text": "Turn pain into fuel.", "author": "StickMind"},
+                },
+            ],
+        }
+    ]
+    jp = tmp_path / "expr_stories.json"
+    jp.write_text(json.dumps(json_round), encoding="utf-8")
+    loaded = load_stories_from_json(jp)
+    assert loaded[0].scenes[0].hero_emotion == "heartbroken"
+    assert loaded[0].scenes[0].second_gender == "girl"
+    assert loaded[0].scenes[0].transition == "blink"
+    assert loaded[0].scenes[1].quote_card == {"text": "Turn pain into fuel.", "author": "StickMind"}
 
 
 def test_synthesize_ambient_wav(tmp_path: Path):
