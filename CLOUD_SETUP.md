@@ -58,9 +58,16 @@ And under **Network secrets**, allow these outbound domains for scheduled cloud 
    - Supported props: `rock_wall`, `diamonds`, `stairs`, `mountain`, `boulder`, `shadow_self`, `axe_tree`, `seed_concrete`, `hourglass`, `summit`, `brick_wall`, `money_stairs`, `vip_door`, `blindfold_cliff`, `desk_books`, `sunbeam`, `briefcase`, `streetlamp_rain`, `classroom_desk`, `gym_bar`, `bed_lamp`, `rooftop_sunrise`, `heart_break`, `light_bulb`.
    - Supported emotions & character styles (`hero_emotion` / `second_emotion`): `none`, `sad`, `heartbroken`, `angry`, `focused`, `determined`, `shocked`, `happy`, `winning`; optional `hero_gender` / `second_gender` (`"man"` or `"girl"`, e.g. `"girl"` for Marie Curie or two-character stories), `second_action`, `second_speech_bubble`, `dof_blur`, `transition` (`"crossfade"` / `"blink"`), `thermometer` HUD, and `quote_card`.
    - Supported themes: `dark_gold`, `storm_blue`, `ember_red`, `dawn_amber`, `midnight_indigo`, `rainy_slate`, `warm_classroom`.
+   - **Custom Film-Grade Upgrades (Self-Improving Engine):** You are NOT limited to existing props, poses, or music presets. Whenever a story needs a new visual prop (e.g., telescope, microscope, cricket bat, rocket, silicon chip), custom character pose/action, lighting effect, or musical cue to match the narration/emotion like a real short film:
+     1. Inspect `_compute_pose`, `_draw_stickman`, `_draw_environment_prop`, `_draw_translucent_lighting`, and `synthesize_ambient_wav` in `stickman_engine.py` and implement the new visual/audio capability cleanly.
+     2. Add a test case in `tests/test_pipeline.py` and run `python3 -m py_compile stickman_engine.py stories_bank.py run_daily.py tests/test_pipeline.py && python3 -m pytest -q` until all tests pass.
+     3. Before uploading, render with `--dry-run`, inspect key video frames visually (to confirm zero overlapping text/props) and verify `ffprobe` streams/duration.
+     4. If Git push works in this environment, commit and push only tested code/test edits (`stickman_engine.py`, `stories_bank.py`, `tests/test_pipeline.py`) to `main` — NEVER stage or push `.env`, `out/`, `channel_insights.json`, `today_stories.json`, or tokens.
    - Never repeat titles, hooks, or story concepts already in `channel_insights.json` or `stories_bank.py`.
 5. Run `python3 run_daily.py --count 3 --stories-file today_stories.json --schedule-ist` to render all 3 vertical 1080x1920 Shorts, verify every MP4 duration is under 60s, and schedule them to YouTube Shorts + StickMind Facebook Page Reels for 07:30, 13:30, and 19:30 IST.
-6. Report channel stats, any comment replies posted, and the 3 new titles, durations, YouTube Shorts URLs, and Facebook Reel URLs.
+6. Report channel stats, any comment replies posted, any new props/upgrades added to `stickman_engine.py`, and the 3 new titles, durations, YouTube Shorts URLs, and Facebook Reel URLs.
 ```
 
 3. Run one test pass to record permissions (or use **Always proceed (Turbo)** in Remote Settings), then click **Enable** on the automation card.
+
+> **Note on Auto-Upgrading Code in Remote Runs:** Because each scheduled run starts from your GitHub repository (or a branched remote workspace), pushing tested `stickman_engine.py` improvements back to `main` ensures every future daily run inherits new props and upgrades permanently (provided your GitHub integration allows write/push; if a run doesn't have push access, it will still use the upgrade for that run and report it so you or an interactive session can merge it).
