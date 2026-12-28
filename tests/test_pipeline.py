@@ -101,6 +101,17 @@ def test_render_split_screen_and_visual_mode(tmp_path: Path):
     synthesize_ambient_wav(wav_pulse, duration_sec=2.0, rich_pulse=True)
     assert wav_pulse.exists() and wav_pulse.stat().st_size > 1000
 
+    sc_multi = SceneSpec(
+        theme="dark_gold",
+        duration=5.0,
+        multi_track=[
+            {"label": "EGO", "color": "purple", "action": "kneel", "start_pct": 40, "end_pct": 10},
+            {"label": "DISCIPLINE", "color": "blue", "action": "run", "start_pct": 60, "end_pct": 95, "highlight": True, "quote": "Keep going"},
+        ],
+    )
+    frame_multi = render_scene_frame(build_background_cache("dark_gold"), sc_multi, hook="WHO ESCAPES?", scene_t=2.5, scene_duration=5.0)
+    assert frame_multi.size == (WIDTH, HEIGHT)
+
 
 def test_synthesize_ambient_wav(tmp_path: Path):
     wav_path = tmp_path / "ambient.wav"

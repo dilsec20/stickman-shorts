@@ -9,6 +9,34 @@ from stickman_engine import SceneSpec, StorySpec
 
 BUILTIN_STORIES: list[StorySpec] = [
     StorySpec(
+        id="who-escapes-the-trap",
+        title="Who Escapes? Ego vs Discipline #Shorts",
+        hook="WHO ESCAPES THE TRAP?",
+        description="Ego and comfort keep scrolling. Discipline keeps moving quietly until the door opens.",
+        tags=["discipline", "motivation", "stickman", "mindset", "shorts"],
+        mode="visual",
+        scenes=[
+            SceneSpec(
+                theme="dark_gold",
+                duration=5.5,
+                multi_track=[
+                    {"label": "EGO", "color": "purple", "action": "kneel", "metric_label": "FOCUS", "start_pct": 42, "end_pct": 12},
+                    {"label": "EXCUSES", "color": "red", "action": "bow", "metric_label": "FOCUS", "start_pct": 35, "end_pct": 18},
+                    {"label": "DISCIPLINE", "color": "blue", "action": "run", "metric_label": "FOCUS", "start_pct": 65, "end_pct": 98, "highlight": True, "quote": "Keep moving."},
+                    {"label": "MOTIVATION", "color": "gold", "action": "walk", "metric_label": "FOCUS", "start_pct": 85, "end_pct": 34},
+                ],
+            ),
+            SceneSpec(
+                action="breakthrough",
+                prop="diamonds",
+                theme="dawn_amber",
+                duration=5.0,
+                weather="sparks",
+                label="DISCIPLINE WINS",
+            ),
+        ],
+    ),
+    StorySpec(
         id="hard-work-beats-shortcuts",
         title="Hard Work Outlasts Every Shortcut #Shorts",
         description="Shortcuts look easy at first—until the shortcut runs out. Consistent daily effort reaches the summit.",
@@ -243,6 +271,7 @@ def load_stories_from_json(path: Path) -> list[StorySpec]:
                 speech_bubble=s.get("speech_bubble", ""),
                 weather=s.get("weather", "none"),
                 split_screen=s.get("split_screen"),
+                multi_track=s.get("multi_track"),
             )
             for s in item["scenes"]
         ]

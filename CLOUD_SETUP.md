@@ -48,7 +48,7 @@ And under **Network secrets**, allow these outbound domains for scheduled cloud 
 2. Review channel_insights.json: identify which hooks, topics, and themes got the best retention and views, and reply warmly (1 short sentence, up to 5 replies) to genuine unanswered viewer comments using `python3 analytics_feedback.py --reply-to "<comment_id>" --reply-text "<reply>"` (skip spam/links).
 3. Research 3 trending motivational / self-improvement angles today and adapt our strategy toward what performs best on our channel.
 4. Write 3 original 16-30 second motivational stickman parable scripts into today_stories.json matching the schema in stories_bank.py:
-   - Make 2 of them universal `"mode": "visual"` Shorts (zero voiceover, music + pulse audio, fast 3-scene arc using `split_screen` tracks, `crowd_count` blindfold/crowd metaphors, `speech_bubble`, spaced all-caps `label`, and `weather`: `"rain"`/`"sparks"`/`"confetti"`).
+   - Make 2 of them universal `"mode": "visual"` Shorts (zero voiceover, music + pulse audio, fast 2-3 scene arc using `split_screen` tracks, `multi_track` 4-row comparisons, `crowd_count` blindfold/crowd metaphors, `speech_bubble`, spaced all-caps `label`, and `weather`: `"rain"`/`"sparks"`/`"confetti"`).
    - Make 1 of them `"mode": "narrated"` (voice `en-US-AndrewNeural` with a punchy 2-second hook).
    - Supported actions: `walk`, `run`, `dig`, `carry`, `climb`, `sharpen`, `think`, `bow`, `kneel`, `study`, `pull_blindfold`, `breakthrough`, `celebrate`, `stand_tall`, `fall`.
    - Supported props: `rock_wall`, `diamonds`, `stairs`, `mountain`, `boulder`, `shadow_self`, `axe_tree`, `seed_concrete`, `hourglass`, `summit`, `brick_wall`, `money_stairs`, `vip_door`, `blindfold_cliff`, `desk_books`, `sunbeam`, `briefcase`.

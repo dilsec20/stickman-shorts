@@ -75,6 +75,7 @@ class SceneSpec:
     speech_bubble: str = ""
     weather: str = "none"
     split_screen: dict[str, Any] | None = None
+    multi_track: list[dict[str, Any]] | None = None
 
 
 @dataclass
@@ -717,7 +718,7 @@ def _draw_captions(
     if show_hook and hook:
         hook_font = load_font(44, bold=True)
         hook_lines = _wrap_text(draw, hook.upper(), hook_font, WIDTH - 140)[:2]
-        y = 180
+        y = 255
         for line in hook_lines:
             bbox = draw.textbbox((0, 0), line, font=hook_font)
             tw = bbox[2] - bbox[0]
@@ -821,6 +822,100 @@ def _render_split_screen(
     return (hx, hy) if bot_action in ("dig", "sharpen", "breakthrough", "climb") else None
 
 
+TIER_COLORS: dict[str, tuple[int, int, int]] = {
+    "purple": (176, 108, 255),
+    "red": (245, 76, 84),
+    "blue": (72, 168, 255),
+    "gold": (255, 206, 72),
+    "green": (72, 214, 134),
+    "gray": (132, 140, 156),
+}
+
+
+def _render_multi_track(
+    draw: ImageDraw.ImageDraw,
+    scene: SceneSpec,
+    hook: str,
+    scene_t: float,
+    progress: float,
+    theme: dict[str, tuple[int, int, int]],
+) -> None:
+    """Render 2-4 stacked comparison lanes (e.g. Ego vs Obsession vs Discipline vs Motivation)."""
+    lanes = (scene.multi_track or [])[:4]
+    if not lanes:
+        return
+
+    if hook:
+        hf = load_font(54, bold=True)
+        hw = draw.textbbox((0, 0), hook.upper(), font=hf)[2]
+        draw.text(((WIDTH - hw) // 2 + 3, 243), hook.upper(), font=hf, fill=(0, 0, 0))
+        draw.text(((WIDTH - hw) // 2, 240), hook.upper(), font=hf, fill=theme["accent"])
+
+    top_start = 340.0 if hook else 260.0
+    bot_end = 1610.0
+    n = len(lanes)
+    gap = 18.0
+    lane_h = (bot_end - top_start - gap * (n - 1)) / n
+
+    lbl_font = load_font(30, bold=True)
+    pct_font = load_font(26, bold=True)
+    bub_font = load_font(26, bold=True)
+
+    for idx, lane in enumerate(lanes):
+        ly0 = top_start + idx * (lane_h + gap)
+        ly1 = ly0 + lane_h
+        col = TIER_COLORS.get(str(lane.get("color", "blue")), theme["accent"])
+
+        # Dark wooden/slate shelf box
+        draw.rounded_rectangle(
+            [44, ly0, WIDTH - 44, ly1],
+            radius=18,
+            fill=(22, 25, 34),
+            outline=(58, 64, 80),
+            width=3,
+        )
+        draw.rectangle([44, ly0 + 18, 54, ly1 - 18], fill=col)
+
+        label = str(lane.get("label", f"OPTION {idx + 1}")).upper()
+        draw.ellipse([78, ly0 + 26, 94, ly0 + 42], fill=col)
+        draw.text((106, ly0 + 18), label, font=lbl_font, fill=(242, 246, 252))
+
+        start_pct = float(lane.get("start_pct", 50))
+        end_pct = float(lane.get("end_pct", 50))
+        cur_pct = int(round(_lerp(start_pct, end_pct, _ease_in_out(progress))))
+        pct_text = f"{str(lane.get('metric_label', 'FOCUS')).upper()} {cur_pct}%"
+        draw.text((78, ly0 + 60), pct_text, font=pct_font, fill=col)
+
+        bar_x0, bar_x1, bar_y = 78, 300, ly0 + 96
+        draw.rounded_rectangle([bar_x0, bar_y, bar_x1, bar_y + 12], radius=6, fill=(44, 48, 62))
+        fill_w = max(10, int((bar_x1 - bar_x0) * _clamp(cur_pct / 100.0, 0.0, 1.0)))
+        draw.rounded_rectangle([bar_x0, bar_y, bar_x0 + fill_w, bar_y + 12], radius=6, fill=col)
+
+        action = str(lane.get("action", "walk"))
+        char_x = _lerp(420.0, 820.0, progress) if action in ("walk", "run", "climb") else 620.0
+        ground_y = ly1 - 22.0
+        _, _, hx, hy = _draw_stickman(
+            draw,
+            char_x,
+            ground_y,
+            action,
+            scene_t + idx * 0.35,
+            progress,
+            scale=min(0.82, lane_h / 360.0),
+            color=col,
+            accent=(248, 250, 255) if lane.get("highlight") else col,
+            is_hero=bool(lane.get("highlight")),
+        )
+
+        quote = str(lane.get("quote", "")).strip()
+        if quote:
+            qw = draw.textbbox((0, 0), quote, font=bub_font)[2] + 32
+            qx = _clamp(hx + 45, 520, WIDTH - qw - 64)
+            qy = max(ly0 + 16, hy - 34)
+            draw.rounded_rectangle([qx, qy, qx + qw, qy + 44], radius=12, fill=(245, 248, 255))
+            draw.text((qx + 16, qy + 8), quote, font=bub_font, fill=(18, 22, 30))
+
+
 def render_scene_frame(
     bg_cache: Image.Image,
     scene: SceneSpec,
@@ -837,7 +932,9 @@ def render_scene_frame(
     draw = ImageDraw.Draw(frame)
 
     burst: tuple[float, float] | None = None
-    if scene.split_screen:
+    if scene.multi_track:
+        _render_multi_track(draw, scene, hook, scene_t, progress, theme)
+    elif scene.split_screen:
         burst = _render_split_screen(frame, draw, scene, scene_t, progress, theme)
     else:
         ground_y = 1230.0
@@ -917,8 +1014,8 @@ def render_scene_frame(
     _draw_weather_and_particles(draw, scene_t, theme, scene.weather, burst_origin=burst)
 
     caption_text = scene.caption or scene.narration
-    if caption_text or (hook and show_progress_bar):
-        _draw_captions(draw, caption_text, hook, progress, theme["accent"], show_hook=bool(caption_text))
+    if caption_text or (hook and show_progress_bar and not scene.multi_track):
+        _draw_captions(draw, caption_text, hook, progress, theme["accent"], show_hook=bool(caption_text) and not scene.multi_track)
 
     if show_progress_bar:
         bar_w = int((WIDTH - 160) * progress)
