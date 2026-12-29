@@ -949,6 +949,62 @@ def _draw_environment_prop(
             f_col = (int(245 * flicker), int(105 * flicker), int(58 * flicker))
             draw.line([(cx - 18, cy + 48), (cx - 12, cy - 8), (cx, cy + 12), (cx + 12, cy - 8), (cx + 18, cy + 48)], fill=f_col, width=4)
         draw.rectangle([cx - 24, cy + br - 10, cx + 24, cy + br + 18], fill=(156, 132, 74), outline=(90, 74, 42), width=2)
+    elif prop == "radium_lab":
+        # Chemistry workbench shifted cleanly right + beaker + glowing Erlenmeyer flask
+        draw.rectangle([595, ground_y - 125, 965, ground_y - 105], fill=(64, 52, 42), outline=(120, 96, 74), width=2)
+        draw.line([(625, ground_y - 105), (625, ground_y)], fill=(64, 52, 42), width=10)
+        draw.line([(935, ground_y - 105), (935, ground_y)], fill=(64, 52, 42), width=10)
+        # Glass beaker on left side of lab bench
+        draw.rectangle([635, ground_y - 195, 690, ground_y - 125], fill=(24, 38, 48), outline=(140, 195, 215), width=3)
+        draw.rectangle([638, ground_y - 162, 687, ground_y - 127], fill=(38, 178, 172))
+        # Erlenmeyer flask on right side of bench
+        fx, fy = 795, ground_y - 125
+        is_bright = action in ("breakthrough", "celebrate", "stand_tall")
+        pulse = (0.85 + 0.15 * math.sin(t_sec * 5.0)) if is_bright else (0.55 + 0.25 * math.sin(t_sec * 3.5))
+        liq_col = (int(48 * pulse), int(245 * pulse), int(218 * pulse))
+        flask_pts = [(fx - 64, fy), (fx + 64, fy), (fx + 20, fy - 115), (fx + 20, fy - 165), (fx - 20, fy - 165), (fx - 20, fy - 115)]
+        draw.polygon(flask_pts, fill=(22, 34, 46), outline=(170, 232, 240), width=4)
+        liq_pts = [(fx - 58, fy - 3), (fx + 58, fy - 3), (fx + 32, fy - 76), (fx - 32, fy - 76)]
+        draw.polygon(liq_pts, fill=liq_col)
+        draw.rounded_rectangle([fx - 27, fy - 175, fx + 27, fy - 162], radius=5, fill=(140, 190, 210), outline=(210, 245, 252), width=2)
+        for b_idx in range(4):
+            by_off = ((t_sec * 42.0 + b_idx * 24.0) % 92.0) + 12.0
+            bx_off = math.sin(t_sec * 3.2 + b_idx * 1.7) * 14.0
+            br = 5 + (b_idx % 2) * 3
+            draw.ellipse([fx + bx_off - br, fy - by_off - br, fx + bx_off + br, fy - by_off + br], fill=(175, 255, 245))
+    elif prop == "silicon_chip":
+        # Tech workbench shifted right for clean breathing room + elevated GPU silicon die
+        draw.rectangle([600, ground_y - 125, 985, ground_y - 105], fill=(42, 46, 58), outline=(96, 108, 128), width=2)
+        draw.line([(630, ground_y - 105), (630, ground_y)], fill=(48, 52, 66), width=10)
+        draw.line([(955, ground_y - 105), (955, ground_y)], fill=(48, 52, 66), width=10)
+        cx, cy = 795, ground_y - 225
+        draw.rectangle([715, ground_y - 155, 875, ground_y - 125], fill=(26, 36, 48), outline=(88, 112, 138), width=3)
+        draw.line([(cx, ground_y - 155), (cx, cy + 80)], fill=(96, 110, 134), width=10)
+        is_crisis = action in ("kneel", "fall", "bow")
+        trace_col = (240, 82, 92) if is_crisis else (52, 232, 168)
+        pin_col = (224, 184, 78)
+        pkg_half, die_half = 80, 44
+        # Gold contact pins around all four substrate edges
+        for p_idx in range(-2, 3):
+            off = p_idx * 26
+            draw.line([(cx + off, cy - pkg_half - 16), (cx + off, cy - pkg_half)], fill=pin_col, width=5)
+            draw.line([(cx + off, cy + pkg_half), (cx + off, cy + pkg_half + 16)], fill=pin_col, width=5)
+            draw.line([(cx - pkg_half - 16, cy + off), (cx - pkg_half, cy + off)], fill=pin_col, width=5)
+            draw.line([(cx + pkg_half, cy + off), (cx + pkg_half + 16, cy + off)], fill=pin_col, width=5)
+        draw.rounded_rectangle([cx - pkg_half, cy - pkg_half, cx + pkg_half, cy + pkg_half], radius=12, fill=(24, 34, 42), outline=trace_col, width=4)
+        for p_idx in (-2, 0, 2):
+            off = p_idx * 22
+            draw.line([(cx + off, cy - pkg_half + 6), (cx + off, cy - die_half)], fill=trace_col, width=2)
+            draw.line([(cx + off, cy + die_half), (cx + off, cy + pkg_half - 6)], fill=trace_col, width=2)
+            draw.line([(cx - pkg_half + 6, cy + off), (cx - die_half, cy + off)], fill=trace_col, width=2)
+            draw.line([(cx + die_half, cy + off), (cx + pkg_half - 6, cy + off)], fill=trace_col, width=2)
+        die_fill = (82, 26, 34) if is_crisis else (28, 84, 68)
+        draw.rounded_rectangle([cx - die_half, cy - die_half, cx + die_half, cy + die_half], radius=8, fill=die_fill, outline=(228, 245, 250), width=3)
+        if is_crisis:
+            draw.line([(cx - 32, cy - 28), (cx - 6, cy - 4), (cx + 12, cy - 16), (cx + 34, cy + 30)], fill=(255, 138, 118), width=4)
+        else:
+            pulse_r = 12 + 4 * math.sin(t_sec * 6.0)
+            draw.ellipse([cx - pulse_r, cy - pulse_r, cx + pulse_r, cy + pulse_r], fill=(120, 255, 208))
 
 
 def _draw_translucent_lighting(
@@ -960,7 +1016,7 @@ def _draw_translucent_lighting(
     action: str = "walk",
 ) -> Image.Image:
     """Composite translucent polygonal lamp cones and volumetric beams in RGBA before RGB conversion."""
-    if prop not in ("streetlamp_rain", "desk_books", "summit", "sunbeam", "rooftop_sunrise", "light_bulb"):
+    if prop not in ("streetlamp_rain", "desk_books", "summit", "sunbeam", "rooftop_sunrise", "light_bulb", "radium_lab", "silicon_chip"):
         return frame
 
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
@@ -984,6 +1040,17 @@ def _draw_translucent_lighting(
         else:
             fa = int(38 * (0.45 + 0.55 * max(0.0, math.sin(t_sec * 14.0))))
             odraw.ellipse([cx - 140, cy - 140, cx + 140, cy + 140], fill=(255, 112, 68, fa))
+    elif prop == "radium_lab":
+        cx, cy = 795, ground_y - 200
+        boost = 1.35 if action in ("breakthrough", "celebrate", "stand_tall") else 0.85
+        for rad, alpha in ((340, int(24 * boost)), (220, int(44 * boost)), (120, int(74 * boost))):
+            odraw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=(64, 248, 224, min(140, alpha)))
+    elif prop == "silicon_chip":
+        cx, cy = 795, ground_y - 225
+        is_crisis = action in ("kneel", "fall", "bow")
+        col = (255, 68, 82) if is_crisis else (56, 245, 178)
+        for rad, alpha in ((310, 24), (195, 46), (110, 76)):
+            odraw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=(col[0], col[1], col[2], alpha))
     else:
         odraw.polygon([(440, 40), (640, 40), (850, ground_y), (230, ground_y)], fill=(glow[0], glow[1], glow[2], 42))
 
@@ -1379,6 +1446,8 @@ def _render_multi_track(
             color=col,
             accent=(248, 250, 255) if lane.get("highlight") else col,
             is_hero=bool(lane.get("highlight")),
+            gender=str(lane.get("gender", "man")),
+            emotion=str(lane.get("emotion", "none")),
         )
 
         quote = str(lane.get("quote", "")).strip()
@@ -1692,16 +1761,25 @@ async def _synthesize_edge_tts(text: str, out_mp3: Path, voice: str, rate: str) 
 
     ca_file = os.environ.get("SSL_CERT_FILE", "").strip()
     supports_connector = "connector" in inspect.signature(edge_tts.Communicate).parameters
+    custom_ssl_ctx = ssl.create_default_context(cafile=ca_file) if (ca_file and os.path.exists(ca_file)) else None
+    if custom_ssl_ctx is not None:
+        # edge-tts 7.x passes module-level SSL_CTX to aiohttp.ClientSession, overriding connector SSL.
+        for mod_name in ("edge_tts.network", "edge_tts.communicate"):
+            try:
+                mod = importlib.import_module(mod_name)
+                if hasattr(mod, "SSL_CTX"):
+                    setattr(mod, "SSL_CTX", custom_ssl_ctx)
+            except ModuleNotFoundError:
+                pass
 
     last_exc: Exception | None = None
     for attempt in range(6):
         connector = None
         try:
             kwargs: dict[str, Any] = {"text": text, "voice": voice, "rate": rate}
-            if supports_connector and ca_file and os.path.exists(ca_file):
+            if supports_connector and custom_ssl_ctx is not None:
                 aiohttp = importlib.import_module("aiohttp")
-                ssl_ctx = ssl.create_default_context(cafile=ca_file)
-                connector = aiohttp.TCPConnector(ssl=ssl_ctx)
+                connector = aiohttp.TCPConnector(ssl=custom_ssl_ctx)
                 kwargs["connector"] = connector
             comm = edge_tts.Communicate(**kwargs)
             await comm.save(str(out_mp3))
@@ -2073,6 +2151,19 @@ def synthesize_ambient_wav(
     else:
         # Warm, clean underscore chord bed for narrated voiceovers (zero jarring beats)
         _add_chord_prog(dawn_bloom, bar_dur=3.2, intensity=0.70, arp_rate=0.80, add_drums=False)
+
+    # Synced discovery shimmer cue when lab/invention/chip scenes hit a breakthrough moment
+    if cues:
+        for sc_c in cues:
+            is_discovery_prop = sc_c.get("prop") in ("radium_lab", "silicon_chip", "light_bulb")
+            is_breakthrough = sc_c.get("action") in ("breakthrough", "celebrate", "stand_tall") or sc_c.get("emotion") == "winning"
+            if is_discovery_prop and is_breakthrough:
+                cue_t = float(sc_c.get("start", 0.0))
+                cue_idx = max(0, int(cue_t * sample_rate))
+                _mix_stereo(buf, cue_idx, _sub_kick(sample_rate, 0.38, 120.0, 40.0, 1.5), gain=0.40, pan=0.0)
+                for s_idx, (sfreq, span) in enumerate(zip((1046.50, 1318.51, 1567.98, 2093.00), (-0.35, -0.12, 0.14, 0.35))):
+                    st_idx = cue_idx + int(s_idx * 0.085 * sample_rate)
+                    _mix_stereo(buf, st_idx, _felt_piano_note(sfreq, 2.2, sample_rate, velocity=0.72), gain=0.30, pan=span)
 
     # Situational rainstorm ambience (active ONLY during scenes with weather=="rain" when cues present)
     rain_windows: list[tuple[float, float]] = []

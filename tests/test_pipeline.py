@@ -13,7 +13,15 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from run_daily import compute_schedule_slots_utc, parse_ist_slots, select_stories
-from stickman_engine import HEIGHT, SceneSpec, WIDTH, build_background_cache, render_scene_frame, synthesize_ambient_wav
+from stickman_engine import (
+    HEIGHT,
+    SceneSpec,
+    WIDTH,
+    _synthesize_edge_tts,
+    build_background_cache,
+    render_scene_frame,
+    synthesize_ambient_wav,
+)
 from stories_bank import BUILTIN_STORIES, load_stories_from_json
 from youtube_uploader import build_video_metadata
 
@@ -107,12 +115,101 @@ def test_render_split_screen_and_visual_mode(tmp_path: Path):
         theme="dark_gold",
         duration=5.0,
         multi_track=[
-            {"label": "EGO", "color": "purple", "action": "kneel", "start_pct": 40, "end_pct": 10},
-            {"label": "DISCIPLINE", "color": "blue", "action": "run", "start_pct": 60, "end_pct": 95, "highlight": True, "quote": "Keep going"},
+            {"label": "EGO", "color": "purple", "action": "kneel", "emotion": "sad", "start_pct": 40, "end_pct": 10},
+            {"label": "DISCIPLINE", "color": "blue", "action": "run", "emotion": "determined", "gender": "girl", "start_pct": 60, "end_pct": 95, "highlight": True, "quote": "Keep going"},
         ],
     )
     frame_multi = render_scene_frame(build_background_cache("dark_gold"), sc_multi, hook="WHO ESCAPES?", scene_t=2.5, scene_duration=5.0)
     assert frame_multi.size == (WIDTH, HEIGHT)
+
+
+def test_radium_lab_silicon_chip_and_edge_tts_ssl(tmp_path: Path, monkeypatch):
+    import asyncio
+    import ssl
+    import types
+
+    for prop, action, emotion, therm in (
+        ("radium_lab", "breakthrough", "winning", None),
+        ("silicon_chip", "kneel", "sad", {"label": "RISK", "start": 80, "end": 95, "color": "red"}),
+        ("silicon_chip", "celebrate", "winning", {"label": "SCALE", "start": 30, "end": 100, "color": "gold"}),
+    ):
+        sc = SceneSpec(
+            narration="Keep building through the hardest moment.",
+            action=action,
+            prop=prop,
+            theme="midnight_indigo" if prop == "radium_lab" else "storm_blue",
+            hero_gender="girl" if prop == "radium_lab" else "man",
+            hero_emotion=emotion,
+            thermometer=therm,
+            label="BREAKTHROUGH" if action == "celebrate" else "",
+        )
+        fr = render_scene_frame(build_background_cache(sc.theme), sc, hook="WATCH CLOSELY", scene_t=1.4, scene_duration=3.5)
+        assert fr.size == (WIDTH, HEIGHT)
+        assert fr.getextrema() != ((0, 0), (0, 0), (0, 0))
+
+    shimmer_wav = tmp_path / "shimmer.wav"
+    synthesize_ambient_wav(
+        shimmer_wav,
+        duration_sec=4.0,
+        sample_rate=44100,
+        music_style="heartbreak_comeback",
+        stereo=True,
+        scene_cues=[
+            {"start": 0.0, "end": 2.0, "action": "study", "emotion": "focused", "prop": "radium_lab", "weather": "none", "transition": "crossfade", "is_quote": False},
+            {"start": 2.0, "end": 4.0, "action": "breakthrough", "emotion": "winning", "prop": "radium_lab", "weather": "confetti", "transition": "crossfade", "is_quote": False},
+        ],
+    )
+    assert shimmer_wav.exists() and shimmer_wav.stat().st_size > 1000
+
+    # Verify _synthesize_edge_tts propagates SSL_CERT_FILE to edge_tts.network.SSL_CTX and edge_tts.communicate.SSL_CTX
+    ca_pem = tmp_path / "dummy_ca.pem"
+    ca_pem.write_text("dummy-pem", encoding="utf-8")
+    monkeypatch.setenv("SSL_CERT_FILE", str(ca_pem))
+
+    sentinel_ctx = object()
+    monkeypatch.setattr(ssl, "create_default_context", lambda cafile=None: sentinel_ctx)
+
+    fake_net = types.SimpleNamespace(SSL_CTX="orig_net_ctx")
+    fake_comm_mod = types.SimpleNamespace(SSL_CTX="orig_comm_ctx")
+    seen_connector_ssl: list[object] = []
+
+    class FakeTCPConnector:
+        def __init__(self, ssl=None):
+            seen_connector_ssl.append(ssl)
+
+        async def close(self) -> None:
+            return None
+
+    fake_aiohttp = types.SimpleNamespace(TCPConnector=FakeTCPConnector)
+
+    class FakeCommunicate:
+        def __init__(self, text: str, voice: str, rate: str = "+0%", connector=None):
+            self.text = text
+
+        async def save(self, out_path: str) -> None:
+            Path(out_path).write_bytes(b"ID3fake")
+
+    fake_pkg = types.SimpleNamespace(Communicate=FakeCommunicate)
+    orig_import = __import__("importlib").import_module
+
+    def fake_import(name: str):
+        if name == "edge_tts":
+            return fake_pkg
+        if name == "edge_tts.network":
+            return fake_net
+        if name == "edge_tts.communicate":
+            return fake_comm_mod
+        if name == "aiohttp":
+            return fake_aiohttp
+        return orig_import(name)
+
+    monkeypatch.setattr("stickman_engine.importlib.import_module", fake_import)
+    out_mp3 = tmp_path / "voice.mp3"
+    asyncio.run(_synthesize_edge_tts("Hello world.", out_mp3, voice="en-US-AndrewNeural", rate="+0%"))
+    assert out_mp3.exists()
+    assert fake_net.SSL_CTX is sentinel_ctx
+    assert fake_comm_mod.SSL_CTX is sentinel_ctx
+    assert seen_connector_ssl == [sentinel_ctx]
 
 
 def test_variety_modes_and_music_styles(tmp_path: Path):
