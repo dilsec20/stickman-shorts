@@ -84,7 +84,112 @@ THEMES: dict[str, dict[str, tuple[int, int, int]]] = {
         "npc": (118, 114, 108),
         "ground": (34, 30, 26),
     },
+    # Vibrant 3D-toon colorful palettes
+    "studio_teal": {
+        "bg_top": (20, 112, 122),
+        "bg_bottom": (14, 72, 86),
+        "glow": (255, 224, 102),
+        "accent": (255, 212, 72),
+        "stick": (255, 236, 214),
+        "npc": (132, 178, 214),
+        "ground": (196, 112, 48),
+        "outfit": (245, 166, 35),
+        "scarf": (16, 185, 129),
+        "rug": (225, 92, 68),
+    },
+    "sunny_sky": {
+        "bg_top": (54, 166, 236),
+        "bg_bottom": (116, 206, 248),
+        "glow": (255, 236, 130),
+        "accent": (255, 214, 58),
+        "stick": (255, 238, 218),
+        "npc": (116, 152, 198),
+        "ground": (52, 168, 86),
+        "outfit": (249, 115, 22),
+        "scarf": (59, 130, 246),
+        "rug": (250, 204, 21),
+    },
+    "sunset_coral": {
+        "bg_top": (114, 48, 136),
+        "bg_bottom": (236, 112, 84),
+        "glow": (255, 214, 118),
+        "accent": (255, 224, 96),
+        "stick": (255, 236, 216),
+        "npc": (168, 146, 208),
+        "ground": (162, 82, 54),
+        "outfit": (236, 72, 153),
+        "scarf": (34, 211, 238),
+        "rug": (245, 158, 11),
+    },
+    "cyber_neon": {
+        "bg_top": (20, 30, 78),
+        "bg_bottom": (44, 26, 102),
+        "glow": (56, 249, 255),
+        "accent": (56, 249, 255),
+        "stick": (248, 242, 230),
+        "npc": (146, 164, 224),
+        "ground": (40, 48, 102),
+        "outfit": (168, 85, 247),
+        "scarf": (34, 211, 238),
+        "rug": (236, 72, 153),
+    },
+    "emerald_park": {
+        "bg_top": (26, 128, 96),
+        "bg_bottom": (18, 84, 70),
+        "glow": (250, 224, 112),
+        "accent": (255, 216, 74),
+        "stick": (255, 238, 216),
+        "npc": (128, 178, 158),
+        "ground": (182, 116, 56),
+        "outfit": (14, 165, 233),
+        "scarf": (244, 63, 94),
+        "rug": (245, 158, 11),
+    },
 }
+
+COLORFUL_THEMES = {"studio_teal", "sunny_sky", "sunset_coral", "cyber_neon", "emerald_park"}
+
+_NAMED_COLORS: dict[str, tuple[int, int, int]] = {
+    "orange": (245, 158, 11),
+    "amber": (251, 191, 36),
+    "gold": (250, 204, 21),
+    "yellow": (254, 224, 72),
+    "teal": (20, 184, 166),
+    "cyan": (56, 249, 255),
+    "blue": (59, 130, 246),
+    "navy": (30, 58, 138),
+    "purple": (168, 85, 247),
+    "pink": (236, 72, 153),
+    "red": (239, 68, 68),
+    "coral": (249, 115, 22),
+    "green": (34, 197, 94),
+    "emerald": (16, 185, 129),
+    "white": (248, 250, 255),
+    "cream": (255, 236, 214),
+    "slate": (71, 85, 105),
+}
+
+
+def _parse_color(value: Any, fallback: tuple[int, int, int]) -> tuple[int, int, int]:
+    """Parse hex, RGB sequence, or named color safely, returning fallback on bad input."""
+    if isinstance(value, (tuple, list)) and len(value) >= 3:
+        try:
+            return tuple(max(0, min(255, int(value[i]))) for i in range(3))  # type: ignore[return-value]
+        except (TypeError, ValueError):
+            return fallback
+    if isinstance(value, str):
+        s = value.strip().lower()
+        if s in _NAMED_COLORS:
+            return _NAMED_COLORS[s]
+        if s.startswith("#") and len(s) in (4, 7):
+            try:
+                hx = s[1:]
+                if len(hx) == 3:
+                    hx = "".join(c * 2 for c in hx)
+                return (int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16))
+            except ValueError:
+                return fallback
+    return fallback
 
 
 @dataclass
@@ -93,6 +198,11 @@ class SceneSpec:
     action: str = "walk"
     prop: str = "none"
     theme: str = "dark_gold"
+    style: str = ""  # "" inherits story.style, or "classic" / "cartoon_3d"
+    backdrop: str = "none"  # "none", "cozy_room", "sunny_meadow", "tech_office", "stage_spotlight"
+    hero_outfit: dict[str, Any] | None = None
+    extra_characters: list[dict[str, Any]] = field(default_factory=list)
+    chart: dict[str, Any] | None = None
     caption: str = ""
     subtitle: str = ""
     min_duration: float = 3.2
@@ -129,6 +239,7 @@ class StorySpec:
     voice: str = "en-US-AndrewNeural"
     voice_rate: str = "+6%"
     mode: str = "narrated"  # "narrated" or "visual"
+    style: str = "classic"  # "classic" or "cartoon_3d"
     music_style: str = "auto"  # "auto", "drone", "sad_piano", "tension_tick", "dark_pulse", "uplifting_dawn", "heartbreak_comeback"
     watermark: str = "@StickMindShorts"
     show_progress_bar: bool = False
@@ -605,11 +716,13 @@ def _draw_stickman(
     blindfolded: bool = False,
     gender: str = "man",
     emotion: str = "none",
+    cartoon_style: bool = False,
+    outfit: dict[str, Any] | None = None,
 ) -> tuple[float, float, float, float]:
-    """Draw an articulated stickman with optional gender styling, rim highlight & expression."""
-    limb_w = max(8, int(16 * scale))
-    torso_w = max(11, int(21 * scale))
-    head_r = 34 * scale
+    """Draw an articulated stickman with optional gender styling, cartoon_3d outfit shading & expression."""
+    limb_w = max(8, int((13 if cartoon_style else 16) * scale))
+    torso_w = max(11, int((28 if cartoon_style else 21) * scale))
+    head_r = (42 if cartoon_style else 34) * scale
     torso_len = 104 * scale
     upper_arm = 54 * scale
     forearm = 50 * scale
@@ -625,21 +738,28 @@ def _draw_stickman(
     r_foot = _joint(r_knee, pose["hip_r"] + pose["knee_r"], shin)
 
     neck = _joint(pelvis, 180.0 - pose["torso_lean"], torso_len)
-    head_center = _joint(neck, 180.0 - pose["torso_lean"] * 0.55 - pose["head_tilt"], head_r * 1.12)
+    head_center = _joint(neck, 180.0 - pose["torso_lean"] * 0.55 - pose["head_tilt"], head_r * 1.06)
 
     l_elb = _joint(neck, pose["sh_l"], upper_arm)
     l_hand = _joint(l_elb, pose["sh_l"] + pose["elb_l"], forearm)
     r_elb = _joint(neck, pose["sh_r"], upper_arm)
     r_hand = _joint(r_elb, pose["sh_r"] + pose["elb_r"], forearm)
 
-    outline = (14, 16, 22)
-    rim = accent if is_hero else (130, 140, 162)
+    outline = (22, 20, 28) if cartoon_style else (14, 16, 22)
+    rim = None if cartoon_style else (accent if is_hero else (130, 140, 162))
     rim_off = (-2.0 * facing, -2.0)
 
+    out_cfg = outfit or {}
+    limb_col = _parse_color(out_cfg.get("limb_color"), (36, 50, 88)) if cartoon_style else color
+    head_col = _parse_color(out_cfg.get("head_color"), color)
+    sweater_col = _parse_color(out_cfg.get("sweater") or out_cfg.get("color"), accent if is_hero else (72, 132, 198))
+    scarf_col = _parse_color(out_cfg.get("scarf"), (16, 185, 129) if is_hero else (244, 63, 94))
+    shoe_col = _parse_color(out_cfg.get("shoes"), (59, 130, 246) if is_hero else (71, 85, 105))
+
     # Ground shadow + hero emotional aura behind head/torso
-    shadow_w = 58 * scale
-    draw.ellipse([base_x - shadow_w, ground_y - 10, base_x + shadow_w, ground_y + 12], fill=(8, 10, 14))
-    if is_hero:
+    shadow_w = 64 * scale if cartoon_style else 58 * scale
+    draw.ellipse([base_x - shadow_w, ground_y - 10, base_x + shadow_w, ground_y + 14], fill=(16, 18, 26) if not cartoon_style else (96, 54, 28))
+    if is_hero and not cartoon_style:
         aura_r = 88 * scale
         aura_col = (210, 56, 72) if emotion == "heartbroken" else (accent[0] // 3, accent[1] // 3, accent[2] // 3)
         if emotion == "winning":
@@ -658,14 +778,14 @@ def _draw_stickman(
         tie_y = head_center[1] - head_r * 0.18
         tail_mid = (tie_x - facing * 22 * scale, tie_y + 22 * scale + sway * 0.5)
         tail_tip = (tie_x - facing * 34 * scale, tie_y + 52 * scale + sway)
-        _draw_capsule_limb(draw, (tie_x, tie_y), tail_mid, color, outline, max(6, int(13 * scale)), rim_color=rim, rim_offset=rim_off)
-        _draw_capsule_limb(draw, tail_mid, tail_tip, color, outline, max(4, int(9 * scale)), rim_color=rim, rim_offset=rim_off)
-        # Hair tie accent
+        hair_col = (44, 34, 52) if cartoon_style else color
+        _draw_capsule_limb(draw, (tie_x, tie_y), tail_mid, hair_col, outline, max(6, int(13 * scale)), rim_color=rim, rim_offset=rim_off)
+        _draw_capsule_limb(draw, tail_mid, tail_tip, hair_col, outline, max(4, int(9 * scale)), rim_color=rim, rim_offset=rim_off)
         draw.ellipse([tie_x - 6 * scale, tie_y - 6 * scale, tie_x + 6 * scale, tie_y + 6 * scale], fill=accent, outline=outline, width=2)
 
-    # Back limbs -> torso (+ subtle flared tunic for girl) -> head -> front limbs
+    # Back limbs -> torso (+ colorful 3D sweater / flared tunic) -> head -> front limbs
     for p1, p2 in [(pelvis, l_knee), (l_knee, l_foot), (neck, l_elb), (l_elb, l_hand)]:
-        _draw_capsule_limb(draw, p1, p2, color, outline, limb_w, rim_color=rim, rim_offset=rim_off)
+        _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off)
 
     if gender == "girl":
         waist = (pelvis[0] * 0.65 + neck[0] * 0.35, pelvis[1] * 0.65 + neck[1] * 0.35)
@@ -677,24 +797,49 @@ def _draw_stickman(
             (pelvis[0] + hem_w, hem_y),
             (pelvis[0] - hem_w, hem_y),
         ]
-        draw.polygon(skirt, fill=color, outline=outline)
+        draw.polygon(skirt, fill=sweater_col if cartoon_style else color, outline=outline)
         draw.line([(pelvis[0] - hem_w, hem_y), (pelvis[0] + hem_w, hem_y)], fill=accent, width=max(2, int(3 * scale)))
 
-    _draw_capsule_limb(draw, pelvis, neck, color, outline, torso_w, rim_color=rim, rim_offset=rim_off)
+    if cartoon_style:
+        _draw_capsule_limb(draw, pelvis, neck, sweater_col, outline, torso_w, rim_color=None)
+        # Sweater highlight + buttons + cozy neck scarf
+        mid_t = ((pelvis[0] + neck[0]) * 0.5, (pelvis[1] + neck[1]) * 0.5)
+        for dy_b in (-14 * scale, 12 * scale):
+            bx = mid_t[0] + 4 * facing * scale
+            by = mid_t[1] + dy_b
+            draw.ellipse([bx - 4 * scale, by - 4 * scale, bx + 4 * scale, by + 4 * scale], fill=(42, 34, 28))
+        # Scarf wrap & dangling tail
+        _draw_capsule_limb(draw, (neck[0] - 18 * scale, neck[1] + 8 * scale), (neck[0] + 18 * scale, neck[1] + 8 * scale), scarf_col, outline, max(8, int(14 * scale)))
+        _draw_capsule_limb(draw, (neck[0] + 8 * facing * scale, neck[1] + 10 * scale), (neck[0] + 18 * facing * scale, neck[1] + 44 * scale), scarf_col, outline, max(6, int(11 * scale)))
+    else:
+        _draw_capsule_limb(draw, pelvis, neck, color, outline, torso_w, rim_color=rim, rim_offset=rim_off)
 
     for p1, p2 in [(pelvis, r_knee), (r_knee, r_foot), (neck, r_elb), (r_elb, r_hand)]:
-        _draw_capsule_limb(draw, p1, p2, color, outline, limb_w, rim_color=rim, rim_offset=rim_off)
+        _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off)
 
-    # Head with thin rim halo
-    draw.ellipse(
-        [
-            head_center[0] - head_r - 3 + rim_off[0],
-            head_center[1] - head_r - 3 + rim_off[1],
-            head_center[0] + head_r + 3 + rim_off[0],
-            head_center[1] + head_r + 3 + rim_off[1],
-        ],
-        fill=rim,
-    )
+    if cartoon_style:
+        # Rounded colorful sneakers & warm hands
+        for fx, fy in (l_foot, r_foot):
+            draw.ellipse([fx - 15 * scale, fy - 7 * scale, fx + 19 * scale, fy + 10 * scale], fill=shoe_col, outline=outline, width=max(2, int(3 * scale)))
+        for hx_p, hy_p in (l_hand, r_hand):
+            draw.ellipse([hx_p - 9 * scale, hy_p - 9 * scale, hx_p + 9 * scale, hy_p + 9 * scale], fill=head_col, outline=outline, width=max(2, int(3 * scale)))
+
+    # Head with rim halo (classic) or 3D shading + hair tuft (cartoon_3d)
+    if cartoon_style and gender != "girl" and out_cfg.get("hair", "tuft") == "tuft":
+        tuft_col = _parse_color(out_cfg.get("hair_color"), (116, 76, 178))
+        for dx_h, dy_h, tx, ty in ((-8, -head_r, -16, -head_r - 22), (0, -head_r, 2, -head_r - 26), (9, -head_r, 18, -head_r - 20)):
+            draw.line([(head_center[0] + dx_h * scale, head_center[1] + dy_h * 0.92), (head_center[0] + tx * scale, head_center[1] + ty * 0.92)], fill=tuft_col, width=max(4, int(7 * scale)))
+
+    if rim is not None:
+        draw.ellipse(
+            [
+                head_center[0] - head_r - 3 + rim_off[0],
+                head_center[1] - head_r - 3 + rim_off[1],
+                head_center[0] + head_r + 3 + rim_off[0],
+                head_center[1] + head_r + 3 + rim_off[1],
+            ],
+            fill=rim,
+        )
     draw.ellipse(
         [
             head_center[0] - head_r - 3,
@@ -711,10 +856,20 @@ def _draw_stickman(
             head_center[0] + head_r,
             head_center[1] + head_r,
         ],
-        fill=color,
-        outline=accent if is_hero else (86, 94, 112),
+        fill=head_col,
+        outline=(outline if cartoon_style else (accent if is_hero else (86, 94, 112))),
         width=max(2, int(3 * scale)),
     )
+    if cartoon_style:
+        # 3D-style glossy highlight & soft rosy cheeks
+        draw.ellipse(
+            [head_center[0] - head_r * 0.65, head_center[1] - head_r * 0.72, head_center[0] - head_r * 0.12, head_center[1] - head_r * 0.28],
+            fill=(255, 250, 245),
+        )
+        for sx in (-0.42, 0.42):
+            cx_k = head_center[0] + (facing * head_r * 0.18) + sx * head_r * 0.85
+            cy_k = head_center[1] + head_r * 0.34
+            draw.ellipse([cx_k - 7 * scale, cy_k - 4 * scale, cx_k + 7 * scale, cy_k + 4 * scale], fill=(255, 168, 168))
 
     if blindfolded:
         by = head_center[1] - head_r * 0.1
@@ -736,7 +891,16 @@ def _draw_stickman(
         )
 
     if not blindfolded:
-        _draw_face_expression(draw, head_center, head_r, facing, emotion, t_sec, scale, color, accent)
+        _draw_face_expression(draw, head_center, head_r, facing, emotion, t_sec, scale, head_col, accent)
+        if cartoon_style and out_cfg.get("glasses"):
+            g_col = _parse_color(out_cfg.get("glasses_color"), (239, 68, 68))
+            cx_g = head_center[0] + facing * head_r * 0.22
+            cy_g = head_center[1] + head_r * 0.04
+            sep_g = head_r * 0.34
+            lr = head_r * 0.25
+            for ex_g in (cx_g - sep_g * 0.85, cx_g + sep_g * 0.85):
+                draw.ellipse([ex_g - lr, cy_g - lr, ex_g + lr, cy_g + lr], outline=g_col, width=max(3, int(4 * scale)))
+            draw.line([(cx_g - sep_g * 0.85 + lr, cy_g), (cx_g + sep_g * 0.85 - lr, cy_g)], fill=g_col, width=max(3, int(4 * scale)))
 
     # Hand-held props
     if prop_item in ("rock_wall", "diamonds") or action == "dig":
@@ -1165,6 +1329,15 @@ def _draw_weather_and_particles(
             cy = (idx * 131 + int(t_sec * 320)) % HEIGHT
             col = palette[idx % len(palette)]
             draw.rectangle([cx, cy, cx + 12, cy + 7], fill=col)
+    elif weather == "coins":
+        for idx in range(18):
+            cx = (idx * 193 + int(math.sin(t_sec * 2.2 + idx) * 32)) % (WIDTH - 80) + 40
+            cy = (idx * 167 + int(t_sec * 280)) % (HEIGHT - 120)
+            rx = max(6, int(abs(math.cos(t_sec * 3.5 + idx)) * 22))
+            ry = 22
+            draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(250, 204, 21), outline=(146, 92, 14), width=3)
+            if rx > 10:
+                draw.ellipse([cx - rx * 0.55, cy - ry * 0.55, cx + rx * 0.55, cy + ry * 0.55], outline=(254, 240, 138), width=2)
 
     if burst_origin is not None:
         bx, by = burst_origin
@@ -1248,6 +1421,229 @@ def _draw_speech_bubble(
         ty += 48
 
 
+def _draw_cartoon_backdrop(
+    draw: ImageDraw.ImageDraw,
+    backdrop: str,
+    ground_y: float,
+    t_sec: float,
+    progress: float,
+    theme: dict[str, tuple[int, int, int]],
+    weather: str,
+) -> None:
+    """Render colorful 3D-toon room, meadow, or stage backdrops behind characters."""
+    if backdrop in ("cozy_room", "tech_office"):
+        wainscot_y = int(ground_y - 285)
+        draw.rectangle([0, wainscot_y, WIDTH, int(ground_y)], fill=(192, 114, 52), outline=(92, 50, 24), width=4)
+        for px in range(60, WIDTH, 90):
+            draw.line([(px, wainscot_y), (px, int(ground_y))], fill=(154, 84, 34), width=4)
+        draw.rectangle([0, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
+        for py in range(int(ground_y) + 55, HEIGHT, 65):
+            draw.line([(0, py), (WIDTH, py)], fill=(148, 78, 28), width=3)
+        for idx, py in enumerate(range(int(ground_y), HEIGHT, 65)):
+            off = (idx % 2) * 110
+            for px in range(off, WIDTH, 220):
+                draw.line([(px, py), (px, min(HEIGHT, py + 65))], fill=(148, 78, 28), width=3)
+        draw.line([(0, int(ground_y)), (WIDTH, int(ground_y))], fill=(62, 34, 18), width=6)
+
+        is_storm = weather == "rain"
+        sky_col = (28, 44, 78) if is_storm else (255, 198, 134)
+        wx0, wy0, wx1, wy1 = 310, 140, 770, 355
+        draw.rounded_rectangle([wx0 - 12, wy0 - 12, wx1 + 12, wy1 + 12], radius=14, fill=(138, 76, 36), outline=(42, 24, 14), width=5)
+        draw.rectangle([wx0, wy0, wx1, wy1], fill=sky_col)
+        if not is_storm:
+            draw.ellipse([590, 235, 675, 320], fill=(255, 244, 168))
+            draw.polygon([(wx0, wy1), (420, 285), (520, wy1)], fill=(116, 178, 128))
+            draw.polygon([(500, wy1), (630, 275), (wx1, wy1)], fill=(86, 154, 108))
+        else:
+            draw.ellipse([610, 235, 670, 295], fill=(224, 236, 255))
+        draw.line([(540, wy0), (540, wy1)], fill=(138, 76, 36), width=8)
+        draw.line([(wx0, 255), (wx1, 255)], fill=(138, 76, 36), width=8)
+
+        pts = [(x, 372 + int(math.sin((x / WIDTH) * math.pi * 3.0) * 16)) for x in range(80, WIDTH - 60, 40)]
+        draw.line(pts, fill=(32, 36, 44), width=4)
+        bulb_cols = [(250, 204, 21), (56, 249, 255), (244, 114, 182), (74, 222, 128)]
+        for bi, (bx, by) in enumerate(pts[1::2]):
+            col = bulb_cols[bi % len(bulb_cols)]
+            draw.ellipse([bx - 10, by - 4, bx + 10, by + 16], fill=col, outline=(24, 26, 34), width=2)
+
+        draw.polygon([(70, ground_y - 105), (170, ground_y - 105), (154, ground_y), (86, ground_y)], fill=(214, 112, 48), outline=(32, 24, 18), width=4)
+        for lx, ly, rx, ry in [(95, ground_y - 155, 22, 52), (125, ground_y - 185, 24, 72), (152, ground_y - 150, 20, 48)]:
+            draw.ellipse([lx - rx, ly - ry, lx + rx, ly + ry], fill=(46, 194, 102), outline=(24, 76, 42), width=4)
+        draw.rounded_rectangle([885, ground_y - 115, 1025, ground_y], radius=10, fill=(176, 106, 52), outline=(38, 24, 16), width=4)
+        draw.rounded_rectangle([912, ground_y - 185, 998, ground_y - 115], radius=10, fill=(59, 130, 246), outline=(24, 34, 62), width=4)
+
+        rug_col = theme.get("rug", (225, 92, 68))
+        for sc, col in ((1.0, rug_col), (0.76, (250, 204, 21)), (0.52, (56, 189, 248)), (0.28, (168, 85, 247))):
+            rw, rh = int(285 * sc), int(62 * sc)
+            draw.ellipse([540 - rw, ground_y + 18 - rh, 540 + rw, ground_y + 18 + rh], fill=col, outline=(32, 24, 18), width=3)
+    elif backdrop == "sunny_meadow":
+        draw.ellipse([800, 145, 960, 305], fill=(254, 240, 138))
+        for cx, cy in [(220, 225), (610, 260)]:
+            draw.ellipse([cx - 65, cy - 28, cx + 65, cy + 28], fill=(248, 252, 255))
+            draw.ellipse([cx - 35, cy - 48, cx + 45, cy + 16], fill=(248, 252, 255))
+        draw.ellipse([-140, ground_y - 130, 620, ground_y + 120], fill=(74, 202, 110))
+        draw.ellipse([440, ground_y - 110, WIDTH + 160, ground_y + 120], fill=(62, 186, 98))
+        draw.rectangle([0, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
+        draw.line([(0, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=5)
+    elif backdrop == "stage_spotlight":
+        draw.rectangle([0, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
+        for sx, col in ((260, (56, 249, 255)), (540, (250, 204, 21)), (820, (244, 114, 182))):
+            draw.ellipse([sx - 45, 130, sx + 45, 175], fill=col)
+            draw.line([(sx, 175), (540, ground_y)], fill=col, width=4)
+        draw.ellipse([260, ground_y - 42, 820, ground_y + 72], fill=theme.get("rug", (168, 85, 247)), outline=theme["accent"], width=4)
+
+
+def _draw_data_chart(
+    draw: ImageDraw.ImageDraw,
+    chart: dict[str, Any],
+    ground_y: float,
+    t_sec: float,
+    progress: float,
+    theme: dict[str, tuple[int, int, int]],
+) -> None:
+    """Render colorful animated data graphics (loss_line, cut_grid, grid_2x2, bars) above character headroom."""
+    ctype = str(chart.get("type", "")).lower().strip()
+    if not ctype:
+        return
+
+    if ctype == "loss_line":
+        pts = [(160, 445), (300, 505), (430, 480), (575, 575), (725, 550), (900, 665)]
+        n_seg = max(1, int(progress * (len(pts) - 1)) + 1)
+        shown = pts[: n_seg + 1]
+        for i in range(len(shown) - 1):
+            draw.line([shown[i], shown[i + 1]], fill=(244, 63, 94), width=12)
+        for px, py in shown:
+            draw.ellipse([px - 10, py - 10, px + 10, py + 10], fill=(255, 212, 72), outline=(244, 63, 94), width=4)
+    elif ctype == "cut_grid":
+        cols = max(2, min(6, int(chart.get("cols", 5))))
+        rows = max(1, min(4, int(chart.get("rows", 3))))
+        cut_ratio = _clamp(float(chart.get("cut_ratio", 0.7)), 0.0, 0.9)
+        total_items = cols * rows
+        keep_count = max(1, total_items - int(round(total_items * cut_ratio)))
+        palette = [(250, 204, 21), (56, 249, 255), (74, 222, 128), (249, 115, 22), (168, 85, 247)]
+        cw, ch, gap_x, gap_y = 112, 76, 36, 32
+        x0 = (WIDTH - (cols * cw + (cols - 1) * gap_x)) // 2
+        y0 = 408
+        for r in range(rows):
+            ry = y0 + r * (ch + gap_y)
+            draw.rectangle([110, ry + ch + 4, WIDTH - 110, ry + ch + 18], fill=(138, 76, 36), outline=(42, 24, 14), width=2)
+            for c in range(cols):
+                idx = r * cols + c
+                is_cut = idx >= keep_count
+                if is_cut and progress > 0.72:
+                    continue
+                mx = x0 + c * (cw + gap_x)
+                col = palette[idx % len(palette)]
+                draw.rounded_rectangle([mx, ry, mx + cw, ry + ch - 12], radius=10, fill=col, outline=(24, 28, 40), width=4)
+                draw.rectangle([mx + 10, ry + 10, mx + cw - 10, ry + ch - 24], fill=(235, 248, 255))
+                draw.rectangle([mx + cw // 2 - 10, ry + ch - 12, mx + cw // 2 + 10, ry + ch + 4], fill=(42, 48, 62))
+                if is_cut and progress > 0.28:
+                    draw.line([(mx + 12, ry + 8), (mx + cw - 12, ry + ch - 18)], fill=(239, 68, 68), width=10)
+                    draw.line([(mx + cw - 12, ry + 8), (mx + 12, ry + ch - 18)], fill=(239, 68, 68), width=10)
+    elif ctype == "grid_2x2":
+        bx0, by0, bx1, by1 = 150, 395, 930, 720
+        draw.rounded_rectangle([bx0, by0, bx1, by1], radius=18, fill=(22, 44, 42), outline=(146, 84, 38), width=10)
+        mid_x, mid_y = (bx0 + bx1) // 2 + 30, (by0 + by1) // 2 + 12
+        draw.line([(mid_x, by0 + 54), (mid_x, by1 - 24)], fill=(242, 248, 255), width=5)
+        draw.line([(bx0 + 135, mid_y), (bx1 - 30, mid_y)], fill=(242, 248, 255), width=5)
+        fnt_h = load_font(24, bold=True)
+        col_labels = list(chart.get("cols", ["CONSUMER", "PRO"]))[:2]
+        row_labels = list(chart.get("rows", ["DESK", "PORTABLE"]))[:2]
+        draw.text((bx0 + 205, by0 + 18), str(col_labels[0]).upper(), font=fnt_h, fill=(250, 204, 21))
+        draw.text((mid_x + 100, by0 + 18), str(col_labels[1]).upper(), font=fnt_h, fill=(56, 249, 255))
+        draw.text((bx0 + 24, by0 + 105), str(row_labels[0]).upper(), font=fnt_h, fill=(248, 250, 255))
+        draw.text((bx0 + 20, mid_y + 52), str(row_labels[1]).upper(), font=fnt_h, fill=(248, 250, 255))
+        boxes = [(bx0 + 225, by0 + 82, (250, 204, 21)), (mid_x + 95, by0 + 82, (56, 249, 255)), (bx0 + 225, mid_y + 34, (74, 222, 128)), (mid_x + 95, mid_y + 34, (168, 85, 247))]
+        shown_n = max(1, min(4, int(progress * 5.0) + 1))
+        for rx, ry, col in boxes[:shown_n]:
+            draw.rounded_rectangle([rx, ry, rx + 96, ry + 66], radius=10, fill=col, outline=(255, 255, 255), width=3)
+    elif ctype == "bars":
+        fnt_b = load_font(26, bold=True)
+        base_y = 565
+        draw.line([(210, base_y), (870, base_y)], fill=(235, 240, 248), width=5)
+        l_lbl = str(chart.get("left_label", "BEFORE")).upper()
+        r_lbl = str(chart.get("right_label", "AFTER")).upper()
+        l_val = str(chart.get("left_value", "-$1.04B")).upper()
+        r_val = str(chart.get("right_value", "+$309M")).upper()
+        draw.rounded_rectangle([275, base_y, 445, base_y + 165], radius=12, fill=(225, 68, 84), outline=(255, 220, 224), width=3)
+        draw.text((312, base_y - 38), l_lbl, font=fnt_b, fill=(255, 190, 196))
+        draw.text((295, base_y + 68), l_val, font=fnt_b, fill=(255, 255, 255))
+        rise_h = int(125 * _ease_in_out(progress)) + 16
+        draw.rounded_rectangle([635, base_y - rise_h, 805, base_y], radius=12, fill=(34, 197, 94), outline=(220, 255, 232), width=3)
+        draw.text((675, base_y + 15), r_lbl, font=fnt_b, fill=(185, 255, 210))
+        draw.text((658, base_y - rise_h - 38), r_val, font=fnt_b, fill=(165, 255, 198))
+
+
+def _draw_extra_characters(
+    draw: ImageDraw.ImageDraw,
+    scene: SceneSpec,
+    ground_y: float,
+    scene_t: float,
+    progress: float,
+    theme: dict[str, tuple[int, int, int]],
+    cartoon_style: bool,
+) -> None:
+    """Render any story-specific extra_characters with custom outfits, emotions, role badges & bubbles."""
+    extras = (scene.extra_characters or [])[:6]
+    if not extras:
+        return
+
+    default_slots = [220.0, 845.0, 145.0, 935.0, 320.0, 745.0]
+    default_pal = [(56, 189, 248), (236, 72, 153), (34, 197, 94), (168, 85, 247), (249, 115, 22), (250, 204, 21)]
+    lbl_font = load_font(22, bold=True)
+
+    for idx, ch in enumerate(extras):
+        if not isinstance(ch, dict):
+            continue
+        cx = float(ch.get("x", default_slots[idx % len(default_slots)]))
+        cy = float(ch.get("ground_y", ground_y))
+        scale = float(ch.get("scale", 1.04))
+        facing = int(ch.get("facing", 1 if cx < 540 else -1))
+        col = _parse_color(ch.get("color"), theme["stick"] if cartoon_style else theme["npc"])
+        acc = _parse_color(ch.get("outfit_color") or ch.get("accent"), default_pal[idx % len(default_pal)])
+        outfit = (
+            ch.get("outfit")
+            if isinstance(ch.get("outfit"), dict)
+            else {
+                "sweater": acc,
+                "scarf": ch.get("scarf_color", "#facc15"),
+                "shoes": ch.get("shoes_color", "#1e293b"),
+                "glasses": bool(ch.get("glasses", False)),
+            }
+        )
+
+        _, _, hx, hy = _draw_stickman(
+            draw,
+            cx,
+            cy,
+            str(ch.get("action", "think")),
+            scene_t + 0.37 * (idx + 1),
+            progress,
+            scale=scale,
+            color=col,
+            accent=acc,
+            facing=facing,
+            prop_item=str(ch.get("prop_item", "none")),
+            is_hero=False,
+            gender=str(ch.get("gender", "man")),
+            emotion=str(ch.get("emotion", "none")),
+            cartoon_style=cartoon_style,
+            outfit=outfit,
+        )
+        role_lbl = str(ch.get("role_label", "")).strip().upper()
+        if role_lbl:
+            act_ch = str(ch.get("action", "think"))
+            extra_y = 66 * scale if act_ch in ("celebrate", "stand_tall", "breakthrough") else 0.0
+            tw = draw.textbbox((0, 0), role_lbl, font=lbl_font)[2]
+            rx0 = _clamp(hx - tw * 0.5 - 14, 24, WIDTH - tw - 52)
+            ry0 = max(145.0, hy - 78 * scale - extra_y)
+            draw.rounded_rectangle([rx0, ry0, rx0 + tw + 28, ry0 + 34], radius=14, fill=(18, 22, 32), outline=acc, width=3)
+            draw.text((rx0 + 14, ry0 + 4), role_lbl, font=lbl_font, fill=acc)
+        bub = str(ch.get("speech_bubble", "")).strip()
+        if bub:
+            _draw_speech_bubble(draw, bub, hx, hy)
+
+
 def _draw_captions(
     draw: ImageDraw.ImageDraw,
     text: str,
@@ -1255,18 +1651,28 @@ def _draw_captions(
     progress: float,
     accent: tuple[int, int, int],
     show_hook: bool = True,
+    pill_hook: bool = False,
 ) -> None:
     if show_hook and hook:
         hook_font = load_font(44, bold=True)
         hook_lines = _wrap_text(draw, hook.upper(), hook_font, WIDTH - 140)[:2]
-        y = 255
+        y = 175 if pill_hook else 255
         for line in hook_lines:
             bbox = draw.textbbox((0, 0), line, font=hook_font)
-            tw = bbox[2] - bbox[0]
+            tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
             x = (WIDTH - tw) // 2
-            draw.text((x + 3, y + 3), line, font=hook_font, fill=(0, 0, 0))
+            if pill_hook:
+                draw.rounded_rectangle(
+                    [x - 28, y - 12, x + tw + 28, y + th + 18],
+                    radius=22,
+                    fill=(18, 22, 32),
+                    outline=accent,
+                    width=4,
+                )
+            else:
+                draw.text((x + 3, y + 3), line, font=hook_font, fill=(0, 0, 0))
             draw.text((x, y), line, font=hook_font, fill=accent)
-            y += 56
+            y += 62 if pill_hook else 56
 
     words = text.strip().split()
     if not words:
@@ -1467,11 +1873,22 @@ def render_scene_frame(
     scene_duration: float,
     watermark: str = "",
     show_progress_bar: bool = False,
+    story_style: str = "classic",
 ) -> Image.Image:
-    """Render a single 1080x1920 RGB frame for the given scene and timestamp."""
+    """Render a single 1080x1920 RGB frame with cartoon_3d support and safe fallback."""
     theme = THEMES.get(scene.theme, THEMES["dark_gold"])
     progress = _clamp(scene_t / max(scene_duration, 0.01), 0.0, 1.0)
     frame = bg_cache.copy()
+
+    eff_style = (scene.style or story_style or ("cartoon_3d" if scene.theme in COLORFUL_THEMES else "classic")).lower().strip()
+    if eff_style not in ("classic", "cartoon_3d"):
+        eff_style = "cartoon_3d" if scene.theme in COLORFUL_THEMES else "classic"
+    cartoon_style = (
+        eff_style == "cartoon_3d"
+        or scene.theme in COLORFUL_THEMES
+        or scene.backdrop != "none"
+        or scene.hero_outfit is not None
+    )
 
     if scene.quote_card:
         frame = _draw_quote_card(frame, scene.quote_card, progress, theme["accent"])
@@ -1497,11 +1914,26 @@ def render_scene_frame(
         burst = _render_split_screen(frame, draw, scene, scene_t, progress, theme)
     else:
         ground_y = 1230.0
-        if scene.prop != "blindfold_cliff":
+        if scene.backdrop != "none":
+            try:
+                _draw_cartoon_backdrop(draw, scene.backdrop, ground_y, scene_t, progress, theme, scene.weather)
+            except Exception as exc:
+                print(f"[fallback] backdrop '{scene.backdrop}' failed ({exc}); using flat ground")
+                draw.rectangle([0, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
+                draw.line([(0, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=4)
+        elif scene.prop != "blindfold_cliff":
             draw.rectangle([0, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
             draw.line([(0, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=4)
 
         _draw_environment_prop(draw, scene.prop, ground_y, scene_t, progress, theme, action=scene.action)
+        if scene.chart:
+            try:
+                _draw_data_chart(draw, scene.chart, ground_y, scene_t, progress, theme)
+            except Exception as exc:
+                print(f"[fallback] chart failed ({exc}); skipping chart overlay")
+        if scene.weather == "coins":
+            # Draw falling gold coins behind characters so hero face & captions stay crisp
+            _draw_weather_and_particles(draw, scene_t, theme, "coins", burst_origin=None)
         frame = _draw_translucent_lighting(frame, scene.prop, ground_y, scene_t, theme, action=scene.action)
         if scene.dof_blur:
             frame = frame.filter(ImageFilter.GaussianBlur(radius=5.5))
@@ -1533,8 +1965,16 @@ def render_scene_frame(
             ground_y = _lerp(1230.0, 1080.0, progress)
         elif scene.action in ("dig", "sharpen", "breakthrough", "pull_up"):
             char_x = 540.0
+        elif cartoon_style and scene.prop == "none" and not scene.second_character:
+            char_x = 540.0
         else:
             char_x = 480.0
+
+        if scene.extra_characters:
+            try:
+                _draw_extra_characters(draw, scene, ground_y, scene_t, progress, theme, cartoon_style)
+            except Exception as exc:
+                print(f"[fallback] extra_characters failed ({exc}); rendering primary cast only")
 
         if scene.second_character:
             if scene.second_emotion == "shocked":
@@ -1574,10 +2014,12 @@ def render_scene_frame(
                 is_hero=False,
                 gender=scene.second_gender,
                 emotion=scene.second_emotion,
+                cartoon_style=cartoon_style,
             )
             if scene.second_speech_bubble:
                 _draw_speech_bubble(draw, scene.second_speech_bubble, shx, shy)
 
+        hero_out = scene.hero_outfit or ({"sweater": theme.get("outfit", theme["accent"]), "scarf": theme.get("scarf", (16, 185, 129))} if cartoon_style else None)
         hx, hy, head_x, head_y = _draw_stickman(
             draw=draw,
             base_x=char_x,
@@ -1593,6 +2035,8 @@ def render_scene_frame(
             is_hero=True,
             gender=scene.hero_gender,
             emotion=scene.hero_emotion,
+            cartoon_style=cartoon_style,
+            outfit=hero_out,
         )
         if scene.action in ("dig", "sharpen", "breakthrough", "celebrate", "stand_tall"):
             burst = (hx, hy)
@@ -1620,7 +2064,10 @@ def render_scene_frame(
         frame = _draw_thermometer_hud(frame, scene.thermometer, progress, scene_t, theme)
         draw = ImageDraw.Draw(frame)
 
-    _draw_weather_and_particles(draw, scene_t, theme, scene.weather, burst_origin=burst)
+    if scene.weather != "coins":
+        _draw_weather_and_particles(draw, scene_t, theme, scene.weather, burst_origin=burst)
+    elif burst is not None:
+        _draw_weather_and_particles(draw, scene_t, theme, "none", burst_origin=burst)
 
     if scene.subtitle:
         _draw_silent_subtitle(draw, scene.subtitle)
@@ -1628,7 +2075,7 @@ def render_scene_frame(
     caption_text = scene.caption or scene.narration
     show_hook_banner = bool(hook) and not scene.multi_track and not scene.vertical_split
     if caption_text or show_hook_banner:
-        _draw_captions(draw, caption_text, hook, progress, theme["accent"], show_hook=show_hook_banner)
+        _draw_captions(draw, caption_text, hook, progress, theme["accent"], show_hook=show_hook_banner, pill_hook=cartoon_style)
 
     if show_progress_bar:
         bar_w = int((WIDTH - 160) * progress)
@@ -1638,7 +2085,8 @@ def render_scene_frame(
     if watermark:
         wm_font = load_font(28, bold=False)
         wb = draw.textbbox((0, 0), watermark, font=wm_font)
-        draw.text(((WIDTH - (wb[2] - wb[0])) // 2, 1660), watermark, font=wm_font, fill=(130, 136, 150))
+        wm_col = (232, 238, 248) if cartoon_style else (130, 136, 150)
+        draw.text(((WIDTH - (wb[2] - wb[0])) // 2, 1660), watermark, font=wm_font, fill=wm_col)
 
     return frame
 
@@ -2228,11 +2676,25 @@ def synthesize_ambient_wav(
         wf.writeframes(pcm.tobytes())
 
 
+def _try_external_3d_render(story: StorySpec, out_mp4: Path) -> bool:
+    """Optional external 3D backend hook; returns False or raises on failure so built-in cartoon_3d takes over."""
+    return False
+
+
 def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
-    """Render all scenes of a StorySpec into a 1080x1920 MP4 (supports narrated & visual modes)."""
+    """Render all scenes of a StorySpec into a 1080x1920 MP4 with 3D -> cartoon_3d -> classic auto-fallback."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg is required in PATH to render MP4 videos.")
+
+    if story.metadata.get("use_webgl_3d") or story.metadata.get("render_backend") == "3d_auto":
+        try:
+            if _try_external_3d_render(story, out_mp4) and out_mp4.exists() and out_mp4.stat().st_size > 0:
+                return out_mp4
+        except Exception as exc:
+            print(f"[fallback] external 3D render failed ({exc}); falling back to colorful cartoon_3d renderer")
+            if story.style == "classic":
+                story.style = "cartoon_3d"
 
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="stickman_") as tmp:
@@ -2411,15 +2873,21 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
                     n_frames = max(1, int(round(dur * FPS)))
                     last_img: Image.Image | None = None
                     for f_idx in range(n_frames):
-                        img = render_scene_frame(
-                            bg,
-                            sc,
-                            story.hook,
-                            f_idx / FPS,
-                            dur,
-                            watermark=story.watermark,
-                            show_progress_bar=story.show_progress_bar,
-                        )
+                        try:
+                            img = render_scene_frame(
+                                bg,
+                                sc,
+                                story.hook,
+                                f_idx / FPS,
+                                dur,
+                                watermark=story.watermark,
+                                show_progress_bar=story.show_progress_bar,
+                                story_style=story.style,
+                            )
+                        except Exception as exc:
+                            print(f"[fallback] scene frame failed ({exc}); using safe classic frame")
+                            safe_sc = SceneSpec(narration=sc.narration, action=sc.action, theme="dark_gold", subtitle=sc.subtitle)
+                            img = render_scene_frame(build_background_cache("dark_gold"), safe_sc, story.hook, f_idx / FPS, dur, watermark=story.watermark)
                         if prev_last_frame is not None and sc.transition == "blink" and f_idx < 8:
                             if f_idx < 4:
                                 closedness = (f_idx + 1) / 4.0

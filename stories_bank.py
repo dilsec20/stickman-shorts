@@ -548,6 +548,11 @@ def load_stories_from_json(path: Path) -> list[StorySpec]:
                 action=s.get("action", "walk"),
                 prop=s.get("prop", "none"),
                 theme=s.get("theme", "dark_gold"),
+                style=s.get("style", ""),
+                backdrop=s.get("backdrop", "none"),
+                hero_outfit=s.get("hero_outfit"),
+                extra_characters=list(s.get("extra_characters") or []),
+                chart=s.get("chart"),
                 caption=s.get("caption", ""),
                 subtitle=s.get("subtitle", ""),
                 min_duration=float(s.get("min_duration", 3.2)),
@@ -585,9 +590,11 @@ def load_stories_from_json(path: Path) -> list[StorySpec]:
                 voice=item.get("voice", "en-US-AndrewNeural"),
                 voice_rate=item.get("voice_rate", "+6%"),
                 mode=item.get("mode", "narrated"),
+                style=item.get("style", "classic"),
                 music_style=item.get("music_style", "auto"),
                 watermark=item.get("watermark", "@StickMindShorts"),
                 show_progress_bar=bool(item.get("show_progress_bar", False)),
+                metadata=dict(item.get("metadata") or {}),
             )
         )
     return stories

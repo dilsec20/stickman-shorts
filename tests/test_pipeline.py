@@ -212,6 +212,89 @@ def test_radium_lab_silicon_chip_and_edge_tts_ssl(tmp_path: Path, monkeypatch):
     assert seen_connector_ssl == [sentinel_ctx]
 
 
+def test_cartoon_3d_extra_characters_charts_and_fallback(tmp_path: Path, monkeypatch):
+    import stickman_engine as se
+
+    for th, bd, ch_cfg in (
+        ("studio_teal", "cozy_room", {"type": "cut_grid", "cols": 5, "rows": 3, "cut_ratio": 0.7}),
+        ("sunny_sky", "sunny_meadow", {"type": "bars", "left_label": "1997", "left_value": "-$1.04B", "right_label": "1998", "right_value": "+$309M"}),
+        ("sunset_coral", "stage_spotlight", {"type": "grid_2x2", "cols": ["CONSUMER", "PRO"], "rows": ["DESK", "PORTABLE"]}),
+        ("cyber_neon", "tech_office", {"type": "loss_line"}),
+        ("emerald_park", "cozy_room", None),
+    ):
+        sc = SceneSpec(
+            narration="Focus cuts noise and lifts profits.",
+            action="celebrate" if th == "sunny_sky" else "think",
+            theme=th,
+            style="cartoon_3d",
+            backdrop=bd,
+            hero_emotion="winning" if th == "sunny_sky" else "focused",
+            hero_outfit={"sweater": "#f59e0b", "scarf": "#10b981", "shoes": "#3b82f6", "glasses": True},
+            weather="coins" if th == "sunny_sky" else "none",
+            chart=ch_cfg,
+            extra_characters=[
+                {"action": "point", "emotion": "angry", "outfit_color": "#38bdf8", "role_label": "BOSS", "speech_bubble": "CUT 70%!"},
+                {"action": "celebrate", "emotion": "happy", "gender": "girl", "outfit_color": "#ec4899", "role_label": "TEAM"},
+            ],
+        )
+        fr = render_scene_frame(build_background_cache(th), sc, hook="APPLE 1997", scene_t=1.6, scene_duration=3.2, story_style="cartoon_3d")
+        assert fr.size == (WIDTH, HEIGHT)
+        assert fr.getextrema() != ((0, 0), (0, 0), (0, 0))
+
+    # Defensive fallback: malformed colors / chart / extra_characters must not crash frame rendering
+    bad_sc = SceneSpec(
+        theme="studio_teal",
+        style="unknown_style",
+        backdrop="bad_backdrop",
+        hero_outfit={"sweater": "not_a_color", "scarf": [999, -5, "bad"]},
+        chart={"type": "bars", "left_label": None, "right_value": None},
+        extra_characters=["invalid_entry", {"x": 250, "color": "bad", "role_label": "OK"}],  # type: ignore[list-item]
+    )
+    fr_bad = render_scene_frame(build_background_cache("studio_teal"), bad_sc, hook="SAFE", scene_t=1.0, scene_duration=3.0)
+    assert fr_bad.size == (WIDTH, HEIGHT)
+
+    # JSON roundtrip + external 3D fallback -> built-in colorful cartoon_3d MP4 render
+    json_3d = [
+        {
+            "id": "cartoon-3d-fallback-test",
+            "title": "Colorful 3D Test #Shorts",
+            "hook": "FOCUS WINS",
+            "mode": "visual",
+            "style": "cartoon_3d",
+            "music_style": "uplifting_dawn",
+            "metadata": {"use_webgl_3d": True, "render_backend": "3d_auto"},
+            "scenes": [
+                {
+                    "action": "celebrate",
+                    "theme": "studio_teal",
+                    "backdrop": "cozy_room",
+                    "duration": 2.0,
+                    "min_duration": 2.0,
+                    "hero_emotion": "winning",
+                    "weather": "coins",
+                    "subtitle": "Focus beats busy.",
+                    "chart": {"type": "bars", "left_label": "1997", "left_value": "-1B", "right_label": "1998", "right_value": "+309M"},
+                    "extra_characters": [{"action": "wave", "emotion": "happy", "role_label": "ALLY"}],
+                }
+            ],
+        }
+    ]
+    jp = tmp_path / "cartoon_3d.json"
+    jp.write_text(json.dumps(json_3d), encoding="utf-8")
+    loaded = load_stories_from_json(jp)
+    assert loaded[0].style == "cartoon_3d"
+    assert loaded[0].scenes[0].backdrop == "cozy_room"
+    assert loaded[0].scenes[0].extra_characters[0]["role_label"] == "ALLY"
+
+    def broken_3d(_story, _out):
+        raise RuntimeError("No GPU WebGL in sandbox")
+
+    monkeypatch.setattr(se, "_try_external_3d_render", broken_3d)
+    out_mp4 = tmp_path / "fallback_cartoon.mp4"
+    se.render_story_to_mp4(loaded[0], out_mp4)
+    assert out_mp4.exists() and out_mp4.stat().st_size > 10000
+
+
 def test_variety_modes_and_music_styles(tmp_path: Path):
     from stories_bank import BUILTIN_STORIES
 
