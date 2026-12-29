@@ -1,4 +1,4 @@
-"""Daily orchestrator: pick/load 3 stories, render Shorts MP4s, and upload/schedule to YouTube."""
+"""Daily orchestrator: pick/load daily stories, render Shorts MP4s, and upload/schedule to YouTube."""
 
 from __future__ import annotations
 
@@ -14,7 +14,28 @@ from stories_bank import BUILTIN_STORIES, load_stories_from_json
 from youtube_uploader import load_credentials, upload_short
 
 IST = timezone(timedelta(hours=5, minutes=30))
-DEFAULT_SLOTS_IST = [(7, 30), (13, 30), (19, 30)]
+DEFAULT_SLOTS_IST = [(8, 0), (19, 0)]
+
+
+def parse_ist_slots(raw: str) -> list[tuple[int, int]]:
+    """Parse comma-separated HH:MM IST schedule slots into sorted (hour, minute) tuples."""
+    slots: list[tuple[int, int]] = []
+    for part in raw.split(","):
+        item = part.strip()
+        if not item:
+            continue
+        if ":" not in item:
+            raise ValueError(f"Invalid IST slot {item!r}: expected HH:MM")
+        hr_str, mn_str = item.split(":", 1)
+        if not (hr_str.isdigit() and mn_str.isdigit()):
+            raise ValueError(f"Invalid IST slot {item!r}: expected numeric HH:MM")
+        hr, mn = int(hr_str), int(mn_str)
+        if not (0 <= hr <= 23 and 0 <= mn <= 59):
+            raise ValueError(f"Invalid IST slot {item!r}: hour must be 0-23 and minute 0-59")
+        slots.append((hr, mn))
+    if not slots:
+        raise ValueError("At least one HH:MM IST slot is required")
+    return sorted(set(slots))
 
 
 def load_history(history_path: Path) -> dict[str, Any]:
@@ -36,14 +57,19 @@ def select_stories(candidates: list[StorySpec], used_ids: set[str], count: int) 
     return (fresh + remainder)[:count]
 
 
-def compute_schedule_slots_utc(count: int, now_utc: datetime | None = None) -> list[str]:
+def compute_schedule_slots_utc(
+    count: int,
+    now_utc: datetime | None = None,
+    slots_ist: list[tuple[int, int]] | None = None,
+) -> list[str]:
     """Compute next `count` spaced IST publish times formatted as ISO-8601 UTC strings."""
     now_ist = (now_utc or datetime.now(timezone.utc)).astimezone(IST)
+    active_slots = slots_ist or DEFAULT_SLOTS_IST
     day_offset = 0
     slots_utc: list[str] = []
     while len(slots_utc) < count:
         target_date = (now_ist + timedelta(days=day_offset)).date()
-        for hr, mn in DEFAULT_SLOTS_IST:
+        for hr, mn in active_slots:
             cand = datetime(target_date.year, target_date.month, target_date.day, hr, mn, tzinfo=IST)
             if cand > now_ist + timedelta(minutes=15):
                 slots_utc.append(cand.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
@@ -55,13 +81,14 @@ def compute_schedule_slots_utc(count: int, now_utc: datetime | None = None) -> l
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate and upload daily motivational stickman Shorts.")
-    parser.add_argument("--count", type=int, default=3, help="Number of Shorts to generate (default: 3)")
+    parser.add_argument("--count", type=int, default=2, help="Number of Shorts to generate (default: 2)")
     parser.add_argument("--stories-file", type=Path, help="Optional JSON file with custom stories")
     parser.add_argument("--out-dir", type=Path, default=Path("out"), help="Output directory for rendered MP4s")
     parser.add_argument("--history-file", type=Path, default=Path("history.json"), help="Deduplication history file")
     parser.add_argument("--client-secret-file", type=Path, help="Optional local client_secret JSON file")
     parser.add_argument("--privacy", default="public", choices=["public", "unlisted", "private"])
-    parser.add_argument("--schedule-ist", action="store_true", help="Schedule uploads for 07:30/13:30/19:30 IST")
+    parser.add_argument("--schedule-ist", action="store_true", help="Schedule uploads using --ist-slots (default 08:00/19:00 IST)")
+    parser.add_argument("--ist-slots", default="08:00,19:00", help="Comma-separated HH:MM IST slots (default: 08:00,19:00)")
     parser.add_argument("--skip-facebook", action="store_true", help="Skip Facebook Page Reel crossposting even if configured")
     parser.add_argument("--dry-run", action="store_true", help="Render videos only without uploading to YouTube")
     args = parser.parse_args()
@@ -70,8 +97,9 @@ def main() -> None:
     history = load_history(args.history_file)
     chosen = select_stories(candidates, set(history.get("uploaded_ids", [])), args.count)
 
+    slots_ist = parse_ist_slots(args.ist_slots)
     slots: list[str | None] = (
-        list(compute_schedule_slots_utc(len(chosen)))
+        list(compute_schedule_slots_utc(len(chosen), slots_ist=slots_ist))
         if args.schedule_ist
         else [None] * len(chosen)
     )

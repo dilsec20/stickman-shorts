@@ -8,9 +8,11 @@ import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from run_daily import compute_schedule_slots_utc, select_stories
+from run_daily import compute_schedule_slots_utc, parse_ist_slots, select_stories
 from stickman_engine import HEIGHT, SceneSpec, WIDTH, build_background_cache, render_scene_frame, synthesize_ambient_wav
 from stories_bank import BUILTIN_STORIES, load_stories_from_json
 from youtube_uploader import build_video_metadata
@@ -272,6 +274,18 @@ def test_story_selection_and_json_roundtrip(tmp_path: Path):
 
 def test_schedule_slots_and_youtube_metadata():
     now_utc = datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc)  # 06:30 IST
+    slots_default = compute_schedule_slots_utc(2, now_utc=now_utc)
+    assert slots_default == ["2026-12-28T02:30:00Z", "2026-12-28T13:30:00Z"]  # 08:00 & 19:00 IST
+
+    custom_ist = parse_ist_slots("22:30,18:30,18:30")
+    assert custom_ist == [(18, 30), (22, 30)]
+    slots_custom = compute_schedule_slots_utc(2, now_utc=now_utc, slots_ist=custom_ist)
+    assert slots_custom == ["2026-12-28T13:00:00Z", "2026-12-28T17:00:00Z"]
+
+    for bad_slot in ("", "0800", "25:00", "-1:30", "aa:bb"):
+        with pytest.raises(ValueError):
+            parse_ist_slots(bad_slot)
+
     slots = compute_schedule_slots_utc(3, now_utc=now_utc)
     assert len(slots) == 3
     assert slots == sorted(slots)
@@ -334,6 +348,22 @@ def test_analytics_report_assembly(monkeypatch):
                 },
             )
         if "youtubeanalytics.googleapis.com" in url:
+            if (params or {}).get("dimensions") == "country":
+                return FakeResp(
+                    200,
+                    {
+                        "columnHeaders": [
+                            {"name": "country"},
+                            {"name": "views"},
+                            {"name": "estimatedMinutesWatched"},
+                            {"name": "averageViewPercentage"},
+                        ],
+                        "rows": [
+                            ["US", 750, 210, 88.2],
+                            ["IN", 250, 60, 72.0],
+                        ],
+                    },
+                )
             return FakeResp(
                 200,
                 {
@@ -370,6 +400,9 @@ def test_analytics_report_assembly(monkeypatch):
     report = af.build_channel_report("fake_token")
     assert report["channel"]["title"] == "Stickman Mind"
     assert report["recent_videos"][0]["analytics"]["averageViewPercentage"] == 94.5
+    assert report["top_geographies"][0]["country"] == "US"
+    assert report["top_geographies"][0]["view_share_pct"] == 75.0
+    assert report["geography_error"] is None
     assert len(report["unanswered_comments"]) == 1
     assert report["unanswered_comments"][0]["comment_id"] == "c1"
 

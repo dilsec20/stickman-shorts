@@ -115,6 +115,39 @@ def fetch_video_retention(access_token: str, days: int = 14, limit: int = 15) ->
     return by_video
 
 
+def fetch_top_geographies(
+    access_token: str, days: int = 28, limit: int = 15
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Query YouTube Analytics v2 country breakdown. Returns (rows, error)."""
+    end_dt = datetime.now(timezone.utc).date()
+    start_dt = end_dt - timedelta(days=days)
+    resp = requests.get(
+        YT_ANALYTICS_BASE,
+        headers={"Authorization": f"Bearer {access_token}"},
+        params={
+            "ids": "channel==MINE",
+            "startDate": start_dt.isoformat(),
+            "endDate": end_dt.isoformat(),
+            "metrics": "views,estimatedMinutesWatched,averageViewPercentage",
+            "dimensions": "country",
+            "sort": "-views",
+            "maxResults": limit,
+        },
+        timeout=25,
+    )
+    if resp.status_code != 200:
+        return [], {"status": resp.status_code, "message": resp.text}
+
+    payload = resp.json()
+    headers = [col["name"] for col in payload.get("columnHeaders", [])]
+    rows: list[dict[str, Any]] = [dict(zip(headers, row)) for row in payload.get("rows", [])]
+    total_views = sum(int(r.get("views", 0) or 0) for r in rows)
+    for row in rows:
+        views = int(row.get("views", 0) or 0)
+        row["view_share_pct"] = round(100.0 * views / total_views, 1) if total_views > 0 else 0.0
+    return rows, None
+
+
 def fetch_recent_comments(access_token: str, channel_id: str, limit: int = 20) -> list[dict[str, Any]]:
     resp = requests.get(
         f"{YT_DATA_BASE}/commentThreads",
@@ -174,6 +207,7 @@ def build_channel_report(access_token: str, days: int = 14, limit: int = 15) -> 
     channel = fetch_channel_summary(access_token)
     videos = fetch_recent_videos(access_token, channel["uploads_playlist_id"], limit=limit)
     retention = fetch_video_retention(access_token, days=days, limit=limit)
+    top_geographies, geography_error = fetch_top_geographies(access_token, days=max(days, 28), limit=limit)
     comments = fetch_recent_comments(access_token, channel["channel_id"], limit=20)
 
     analytics_error = retention.pop("_error", None)
@@ -186,9 +220,11 @@ def build_channel_report(access_token: str, days: int = 14, limit: int = 15) -> 
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "channel": channel,
         "recent_videos": videos,
+        "top_geographies": top_geographies,
         "recent_comments": comments,
         "unanswered_comments": unanswered,
         "analytics_error": analytics_error,
+        "geography_error": geography_error,
     }
 
 
