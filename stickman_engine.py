@@ -1301,35 +1301,77 @@ def _draw_quote_card(
     progress: float,
     accent: tuple[int, int, int],
 ) -> Image.Image:
-    """Render an obsidian black italic serif opening/closing quote card with smooth fade."""
-    card = Image.new("RGB", (WIDTH, HEIGHT), (7, 8, 12))
+    """Render a theatrical dark-cinema italic serif movie-ending quote card with radial vignette."""
+    fade = min(_clamp(progress * 4.5, 0.0, 1.0), _clamp((1.0 - progress) * 6.0 + 0.65, 0.0, 1.0))
+    settle = int((1.0 - _ease_in_out(_clamp(progress * 2.8, 0.0, 1.0))) * 14)
+
+    # Smooth theatrical radial spotlight vignette fading to pure cinema black
+    gw, gh = WIDTH // 8, HEIGHT // 8
+    yy, xx = np.mgrid[0:gh, 0:gw].astype(np.float32)
+    dx = (xx - gw * 0.5) / (gw * 0.56)
+    dy = (yy - gh * 0.48) / (gh * 0.38)
+    dist2 = dx * dx + dy * dy
+    spot = np.exp(-dist2 * 1.65)[..., None]
+    base_rgb = np.array([4.0, 5.0, 8.0], dtype=np.float32)
+    spot_rgb = np.array(
+        [10.0 + accent[0] * 0.06, 12.0 + accent[1] * 0.06, 18.0 + accent[2] * 0.07],
+        dtype=np.float32,
+    )
+    bg_arr = np.clip(base_rgb + spot_rgb * spot * (0.45 + 0.55 * fade), 0, 255).astype(np.uint8)
+    card = Image.fromarray(bg_arr, mode="RGB").resize((WIDTH, HEIGHT), Image.Resampling.BICUBIC)
     cdraw = ImageDraw.Draw(card)
-    fade = min(_clamp(progress * 4.2, 0.0, 1.0), _clamp((1.0 - progress) * 5.0 + 0.35, 0.0, 1.0))
+
     quote_text = str(quote_card.get("text", "")).strip()
     author_text = str(quote_card.get("author", "")).strip().upper()
+    label_text = str(quote_card.get("label") or quote_card.get("kicker") or "").strip().upper()
 
-    # Subtle obsidian frame + faint accent corner rules
-    margin = 76
-    dim_acc = (int(accent[0] * fade * 0.45), int(accent[1] * fade * 0.45), int(accent[2] * fade * 0.45))
-    cdraw.rectangle([margin, margin + 220, WIDTH - margin, HEIGHT - margin - 260], outline=dim_acc, width=2)
+    # Subtle theatrical cinema top & bottom matte rules with centered diamond ornament
+    dim_acc = (int(accent[0] * fade * 0.42), int(accent[1] * fade * 0.42), int(accent[2] * fade * 0.42))
+    bright_acc = (int(accent[0] * fade), int(accent[1] * fade), int(accent[2] * fade))
+    for ry in (300, HEIGHT - 320):
+        cdraw.line([(120, ry), (WIDTH // 2 - 22, ry)], fill=dim_acc, width=2)
+        cdraw.line([(WIDTH // 2 + 22, ry), (WIDTH - 120, ry)], fill=dim_acc, width=2)
+        cx_d = WIDTH // 2
+        cdraw.polygon([(cx_d, ry - 7), (cx_d + 7, ry), (cx_d, ry + 7), (cx_d - 7, ry)], fill=dim_acc)
 
     if quote_text:
-        q_font = load_font(54, bold=False, serif_italic=True)
-        lines = _wrap_text(cdraw, f"“{quote_text}”", q_font, WIDTH - 200)[:5]
-        line_h = 74
+        q_font = load_font(56, bold=False, serif_italic=True)
+        lines = _wrap_text(cdraw, f"“{quote_text}”", q_font, WIDTH - 190)[:5]
+        line_h = 78
         total_h = len(lines) * line_h
-        y = (HEIGHT - total_h) // 2 - 40
-        txt_col = (int(246 * fade), int(246 * fade), int(250 * fade))
+        y_start = (HEIGHT - total_h) // 2 - 36 + settle
+
+        if label_text:
+            lbl_font = load_font(26, bold=True)
+            spaced_lbl = " ".join(label_text) if len(label_text) <= 18 else label_text
+            lw = cdraw.textbbox((0, 0), spaced_lbl, font=lbl_font)[2]
+            cdraw.text(((WIDTH - lw) // 2, y_start - 72), spaced_lbl, font=lbl_font, fill=bright_acc)
+        else:
+            mark_font = load_font(120, bold=False, serif_italic=True)
+            mw = cdraw.textbbox((0, 0), "“", font=mark_font)[2]
+            mark_col = (int(accent[0] * fade * 0.30), int(accent[1] * fade * 0.30), int(accent[2] * fade * 0.30))
+            cdraw.text(((WIDTH - mw) // 2, y_start - 110), "“", font=mark_font, fill=mark_col)
+
+        txt_col = (int(248 * fade), int(248 * fade), int(252 * fade))
+        sh_col = (2, 3, 6)
+        y = y_start
         for ln in lines:
             tw = cdraw.textbbox((0, 0), ln, font=q_font)[2]
-            cdraw.text(((WIDTH - tw) // 2, y), ln, font=q_font, fill=txt_col)
+            qx = (WIDTH - tw) // 2
+            cdraw.text((qx + 2, y + 3), ln, font=q_font, fill=sh_col)
+            cdraw.text((qx, y), ln, font=q_font, fill=txt_col)
             y += line_h
 
-        cdraw.line([(WIDTH // 2 - 70, y + 26), (WIDTH // 2 + 70, y + 26)], fill=(int(accent[0] * fade), int(accent[1] * fade), int(accent[2] * fade)), width=4)
+        rule_y = y + 32
+        cdraw.line([(WIDTH // 2 - 90, rule_y), (WIDTH // 2 - 14, rule_y)], fill=bright_acc, width=3)
+        cdraw.polygon([(WIDTH // 2, rule_y - 5), (WIDTH // 2 + 5, rule_y), (WIDTH // 2, rule_y + 5), (WIDTH // 2 - 5, rule_y)], fill=bright_acc)
+        cdraw.line([(WIDTH // 2 + 14, rule_y), (WIDTH // 2 + 90, rule_y)], fill=bright_acc, width=3)
+
         if author_text:
             a_font = load_font(30, bold=True)
-            aw = cdraw.textbbox((0, 0), author_text, font=a_font)[2]
-            cdraw.text(((WIDTH - aw) // 2, y + 52), author_text, font=a_font, fill=(int(accent[0] * fade), int(accent[1] * fade), int(accent[2] * fade)))
+            credit = f"—  {author_text}" if not author_text.startswith(("—", "-")) else author_text
+            aw = cdraw.textbbox((0, 0), credit, font=a_font)[2]
+            cdraw.text(((WIDTH - aw) // 2, rule_y + 30), credit, font=a_font, fill=bright_acc)
 
     return card
 
@@ -2024,7 +2066,10 @@ def render_scene_frame(
     )
 
     if scene.quote_card:
-        frame = _draw_quote_card(frame, scene.quote_card, progress, theme["accent"])
+        qc = dict(scene.quote_card) if isinstance(scene.quote_card, dict) else {"text": str(scene.quote_card)}
+        if not str(qc.get("text", "")).strip():
+            qc["text"] = scene.subtitle or scene.narration or scene.caption
+        frame = _draw_quote_card(frame, qc, progress, theme["accent"])
         draw = ImageDraw.Draw(frame)
         if show_progress_bar:
             bar_w = int((WIDTH - 160) * progress)
@@ -2033,7 +2078,7 @@ def render_scene_frame(
         if watermark:
             wm_font = load_font(28, bold=False)
             wb = draw.textbbox((0, 0), watermark, font=wm_font)
-            draw.text(((WIDTH - (wb[2] - wb[0])) // 2, 1660), watermark, font=wm_font, fill=(130, 136, 150))
+            draw.text(((WIDTH - (wb[2] - wb[0])) // 2, 1660), watermark, font=wm_font, fill=(108, 114, 130))
         return frame
 
     draw = ImageDraw.Draw(frame)

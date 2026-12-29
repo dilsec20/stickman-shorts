@@ -418,6 +418,16 @@ def test_expressions_gender_dof_quote_and_thermometer(tmp_path: Path):
     assert loaded[0].scenes[0].transition == "blink"
     assert loaded[0].scenes[1].quote_card == {"text": "Turn pain into fuel.", "author": "StickMind"}
 
+    # Movie-ending quote_card with label + fallback text when narration holds the quote
+    sc_qc = SceneSpec(
+        narration="Busy adds noise. Focus saves everything.",
+        theme="studio_teal",
+        quote_card={"label": "FINALE", "author": "StickMind"},
+    )
+    fr_qc = render_scene_frame(build_background_cache("studio_teal"), sc_qc, hook="IGNORED HOOK", scene_t=1.2, scene_duration=2.4)
+    assert fr_qc.size == (WIDTH, HEIGHT)
+    assert fr_qc.getextrema() != ((0, 0), (0, 0), (0, 0))
+
 
 def test_synthesize_ambient_wav(tmp_path: Path):
     wav_path = tmp_path / "ambient.wav"
