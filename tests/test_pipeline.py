@@ -227,6 +227,7 @@ def test_cartoon_3d_extra_characters_charts_and_fallback(tmp_path: Path, monkeyp
             action="celebrate" if th == "sunny_sky" else "think",
             theme=th,
             style="cartoon_3d",
+            camera="close_up" if th == "studio_teal" else ("zoom_in" if th == "cyber_neon" else ""),
             backdrop=bd,
             hero_emotion="winning" if th == "sunny_sky" else "focused",
             hero_outfit={"sweater": "#f59e0b", "scarf": "#10b981", "shoes": "#3b82f6", "glasses": True},
@@ -237,7 +238,7 @@ def test_cartoon_3d_extra_characters_charts_and_fallback(tmp_path: Path, monkeyp
                 {"action": "celebrate", "emotion": "happy", "gender": "girl", "outfit_color": "#ec4899", "role_label": "TEAM"},
             ],
         )
-        fr = render_scene_frame(build_background_cache(th), sc, hook="APPLE 1997", scene_t=1.6, scene_duration=3.2, story_style="cartoon_3d")
+        fr = render_scene_frame(build_background_cache(th), sc, hook="APPLE WAS DYING. WHY MAKE LESS?", scene_t=1.6, scene_duration=3.2, story_style="cartoon_3d")
         assert fr.size == (WIDTH, HEIGHT)
         assert fr.getextrema() != ((0, 0), (0, 0), (0, 0))
 
@@ -245,6 +246,7 @@ def test_cartoon_3d_extra_characters_charts_and_fallback(tmp_path: Path, monkeyp
     bad_sc = SceneSpec(
         theme="studio_teal",
         style="unknown_style",
+        camera="invalid_cam",
         backdrop="bad_backdrop",
         hero_outfit={"sweater": "not_a_color", "scarf": [999, -5, "bad"]},
         chart={"type": "bars", "left_label": None, "right_value": None},
@@ -262,11 +264,12 @@ def test_cartoon_3d_extra_characters_charts_and_fallback(tmp_path: Path, monkeyp
             "mode": "visual",
             "style": "cartoon_3d",
             "music_style": "uplifting_dawn",
-            "metadata": {"use_webgl_3d": True, "render_backend": "3d_auto"},
+            "metadata": {"use_webgl_3d": True, "render_backend": "3d_auto", "hook_type": "puzzle"},
             "scenes": [
                 {
                     "action": "celebrate",
                     "theme": "studio_teal",
+                    "camera": "close_up",
                     "backdrop": "cozy_room",
                     "duration": 2.0,
                     "min_duration": 2.0,
@@ -283,6 +286,8 @@ def test_cartoon_3d_extra_characters_charts_and_fallback(tmp_path: Path, monkeyp
     jp.write_text(json.dumps(json_3d), encoding="utf-8")
     loaded = load_stories_from_json(jp)
     assert loaded[0].style == "cartoon_3d"
+    assert loaded[0].metadata["hook_type"] == "puzzle"
+    assert loaded[0].scenes[0].camera == "close_up"
     assert loaded[0].scenes[0].backdrop == "cozy_room"
     assert loaded[0].scenes[0].extra_characters[0]["role_label"] == "ALLY"
 

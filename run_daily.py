@@ -119,6 +119,10 @@ def main() -> None:
         record: dict[str, Any] = {
             "id": story.id,
             "title": story.title,
+            "hook": story.hook,
+            "mode": story.mode,
+            "style": story.style,
+            "hook_type": str((story.metadata or {}).get("hook_type", "")),
             "file": str(mp4_path),
             "duration_sec": round(dur, 2),
             "publish_at": publish_at,

@@ -549,6 +549,7 @@ def load_stories_from_json(path: Path) -> list[StorySpec]:
                 prop=s.get("prop", "none"),
                 theme=s.get("theme", "dark_gold"),
                 style=s.get("style", ""),
+                camera=s.get("camera", ""),
                 backdrop=s.get("backdrop", "none"),
                 hero_outfit=s.get("hero_outfit"),
                 extra_characters=list(s.get("extra_characters") or []),

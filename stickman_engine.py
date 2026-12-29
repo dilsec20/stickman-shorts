@@ -199,6 +199,7 @@ class SceneSpec:
     prop: str = "none"
     theme: str = "dark_gold"
     style: str = ""  # "" inherits story.style, or "classic" / "cartoon_3d"
+    camera: str = ""  # "", "wide", "close_up", "medium", "zoom_in", "zoom_out"
     backdrop: str = "none"  # "none", "cozy_room", "sunny_meadow", "tech_office", "stage_spotlight"
     hero_outfit: dict[str, Any] | None = None
     extra_characters: list[dict[str, Any]] = field(default_factory=list)
@@ -1906,6 +1907,7 @@ def render_scene_frame(
     draw = ImageDraw.Draw(frame)
 
     burst: tuple[float, float] | None = None
+    cam_target: tuple[float, float] | None = None
     if scene.multi_track:
         _render_multi_track(draw, scene, hook, scene_t, progress, theme)
     elif scene.vertical_split:
@@ -2038,6 +2040,7 @@ def render_scene_frame(
             cartoon_style=cartoon_style,
             outfit=hero_out,
         )
+        cam_target = (head_x, head_y + 24.0)
         if scene.action in ("dig", "sharpen", "breakthrough", "celebrate", "stand_tall"):
             burst = (hx, hy)
 
@@ -2059,6 +2062,33 @@ def render_scene_frame(
             _draw_concept_label(draw, scene.label, char_x, lbl_y, color=theme["accent"])
         if scene.speech_bubble:
             _draw_speech_bubble(draw, scene.speech_bubble, head_x, head_y)
+
+    if scene.camera and cam_target is not None:
+        cam_mode = str(scene.camera).lower().strip()
+        zoom = 1.0
+        if cam_mode == "close_up":
+            zoom = 2.55
+        elif cam_mode == "medium":
+            zoom = 1.65
+        elif cam_mode == "zoom_in":
+            zoom = _lerp(1.0, 2.35, _ease_in_out(progress))
+        elif cam_mode == "zoom_out":
+            zoom = _lerp(2.35, 1.0, _ease_in_out(progress))
+        else:
+            try:
+                zoom = _clamp(float(cam_mode), 1.0, 3.0)
+            except ValueError:
+                zoom = 1.0
+        if zoom > 1.02:
+            cw, ch = WIDTH / zoom, HEIGHT / zoom
+            cx = _clamp(cam_target[0], cw * 0.5, WIDTH - cw * 0.5)
+            cy = _clamp(cam_target[1], ch * 0.5, HEIGHT - ch * 0.5)
+            x0, y0 = int(round(cx - cw * 0.5)), int(round(cy - ch * 0.5))
+            x1, y1 = min(WIDTH, int(round(x0 + cw))), min(HEIGHT, int(round(y0 + ch)))
+            frame = frame.crop((x0, y0, x1, y1)).resize((WIDTH, HEIGHT), Image.Resampling.BICUBIC)
+            draw = ImageDraw.Draw(frame)
+            if burst is not None:
+                burst = ((burst[0] - x0) * (WIDTH / max(1, x1 - x0)), (burst[1] - y0) * (HEIGHT / max(1, y1 - y0)))
 
     if scene.thermometer:
         frame = _draw_thermometer_hud(frame, scene.thermometer, progress, scene_t, theme)
@@ -2646,13 +2676,19 @@ def synthesize_ambient_wav(
         buf[0] += rain_l * rain_mask * 0.075
         buf[1] += rain_r * rain_mask * 0.075
 
+    # Frame-1 opening sound cue so Shorts hook with instant audio impact (no slow silent fade-in)
+    if style != "heartbreak_comeback":
+        _mix_stereo(buf, int(0.03 * sample_rate), _sub_kick(sample_rate, 0.30, 125.0, 42.0, 1.5), gain=0.45, pan=0.0)
+
     # Lush hall reverb + gentle analog warmth saturation + clean normalization
     buf = _stereo_hall_reverb(buf, sample_rate, wet=0.35 if style != "drone" else 0.25)
 
-    fade_len = min(n_samples // 4, int(0.55 * sample_rate))
-    if fade_len > 0:
-        buf[:, :fade_len] *= np.linspace(0.0, 1.0, fade_len, dtype=np.float32)
-        buf[:, -fade_len:] *= np.linspace(1.0, 0.0, fade_len, dtype=np.float32)
+    fade_in = min(n_samples // 8, int(0.025 * sample_rate))
+    fade_out = min(n_samples // 4, int(0.45 * sample_rate))
+    if fade_in > 0:
+        buf[:, :fade_in] *= np.linspace(0.0, 1.0, fade_in, dtype=np.float32)
+    if fade_out > 0:
+        buf[:, -fade_out:] *= np.linspace(1.0, 0.0, fade_out, dtype=np.float32)
 
     buf = np.tanh(buf * 1.15)
     peak = float(np.max(np.abs(buf)))
