@@ -216,31 +216,52 @@ def test_cartoon_3d_extra_characters_charts_and_fallback(tmp_path: Path, monkeyp
     import stickman_engine as se
 
     for th, bd, ch_cfg in (
-        ("studio_teal", "cozy_room", {"type": "cut_grid", "cols": 5, "rows": 3, "cut_ratio": 0.7}),
+        ("studio_teal", "cozy_room", {"type": "cut_grid", "cols": 5, "rows": 3, "cut_ratio": 0.7, "keep_count": 4, "falling": True}),
         ("sunny_sky", "sunny_meadow", {"type": "bars", "left_label": "1997", "left_value": "-$1.04B", "right_label": "1998", "right_value": "+$309M"}),
         ("sunset_coral", "stage_spotlight", {"type": "grid_2x2", "cols": ["CONSUMER", "PRO"], "rows": ["DESK", "PORTABLE"]}),
         ("cyber_neon", "tech_office", {"type": "loss_line"}),
-        ("emerald_park", "cozy_room", None),
+        ("emerald_park", "cozy_room", {"type": "cut_grid", "cols": 5, "rows": 3, "cut_ratio": 0.7}),
     ):
         sc = SceneSpec(
             narration="Focus cuts noise and lifts profits.",
-            action="celebrate" if th == "sunny_sky" else "think",
+            action="fall" if th == "studio_teal" else ("celebrate" if th == "sunny_sky" else "think"),
             theme=th,
             style="cartoon_3d",
             camera="close_up" if th == "studio_teal" else ("zoom_in" if th == "cyber_neon" else ""),
             backdrop=bd,
-            hero_emotion="winning" if th == "sunny_sky" else "focused",
+            hero_emotion="shocked" if th == "studio_teal" else ("winning" if th == "sunny_sky" else "focused"),
             hero_outfit={"sweater": "#f59e0b", "scarf": "#10b981", "shoes": "#3b82f6", "glasses": True},
             weather="coins" if th == "sunny_sky" else "none",
             chart=ch_cfg,
             extra_characters=[
-                {"action": "point", "emotion": "angry", "outfit_color": "#38bdf8", "role_label": "BOSS", "speech_bubble": "CUT 70%!"},
+                {"action": "point", "emotion": "angry", "outfit_color": "#38bdf8", "role_label": "BOSS", "speech_bubble": "FOCUS!"},
                 {"action": "celebrate", "emotion": "happy", "gender": "girl", "outfit_color": "#ec4899", "role_label": "TEAM"},
             ],
         )
         fr = render_scene_frame(build_background_cache(th), sc, hook="APPLE WAS DYING. WHY MAKE LESS?", scene_t=1.6, scene_duration=3.2, story_style="cartoon_3d")
         assert fr.size == (WIDTH, HEIGHT)
         assert fr.getextrema() != ((0, 0), (0, 0), (0, 0))
+
+    # Bounded camera framing: close_up must NEVER leak hero sweater/body pixels into caption zone (y >= 1320)
+    sc_cu = SceneSpec(
+        action="fall",
+        theme="studio_teal",
+        style="cartoon_3d",
+        camera="close_up",
+        backdrop="cozy_room",
+        hero_emotion="shocked",
+        hero_outfit={"sweater": "#ff00ff", "scarf": "#10b981", "shoes": "#3b82f6", "glasses": True},
+    )
+    fr_cu = render_scene_frame(build_background_cache("studio_teal"), sc_cu, hook="", scene_t=0.5, scene_duration=2.0, story_style="cartoon_3d")
+    bottom_band = fr_cu.crop((0, 1320, WIDTH, HEIGHT)).getdata()
+    magenta_leaks = sum(1 for r, g, b in bottom_band if r > 220 and g < 60 and b > 220)
+    assert magenta_leaks == 0, f"Expected 0 close_up character pixels in caption band, got {magenta_leaks}"
+
+    # Poses stay grounded and balanced across genres (no extreme bent/upside-down angles)
+    for act in ("kneel", "study", "fall"):
+        p = se._compute_pose(act, 0.8, 0.5, 1.38, 1)
+        assert abs(p["torso_lean"]) <= 20.0
+        assert p["hip_r"] + p["knee_r"] >= -85.0
 
     # Defensive fallback: malformed colors / chart / extra_characters must not crash frame rendering
     bad_sc = SceneSpec(

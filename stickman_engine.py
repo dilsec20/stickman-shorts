@@ -192,6 +192,42 @@ def _parse_color(value: Any, fallback: tuple[int, int, int]) -> tuple[int, int, 
     return fallback
 
 
+def _shade_color(col: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
+    """Scale RGB brightness cleanly while preserving saturation toward highlights."""
+    if factor > 1.0:
+        blend = min(1.0, (factor - 1.0) * 0.72)
+        return (
+            min(255, int(round(col[0] + (255 - col[0]) * blend))),
+            min(255, int(round(col[1] + (255 - col[1]) * blend))),
+            min(255, int(round(col[2] + (255 - col[2]) * blend))),
+        )
+    return (
+        max(0, min(255, int(round(col[0] * factor)))),
+        max(0, min(255, int(round(col[1] * factor)))),
+        max(0, min(255, int(round(col[2] * factor)))),
+    )
+
+
+def _draw_3d_sphere(
+    draw: ImageDraw.ImageDraw,
+    cx: float,
+    cy: float,
+    r: float,
+    base_col: tuple[int, int, int],
+    outline_col: tuple[int, int, int],
+    outline_w: int = 3,
+) -> None:
+    """Draw a multi-step 3D-shaded sphere (shadow rim + body gradient + soft specular dome)."""
+    dark_col = _shade_color(base_col, 0.68)
+    lit_col = _shade_color(base_col, 1.18)
+    spec_col = _shade_color(base_col, 1.55)
+    draw.ellipse([cx - r - outline_w, cy - r - outline_w, cx + r + outline_w, cy + r + outline_w], fill=outline_col)
+    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=dark_col)
+    draw.ellipse([cx - r * 0.96, cy - r * 0.96, cx + r * 0.78, cy + r * 0.78], fill=base_col)
+    draw.ellipse([cx - r * 0.84, cy - r * 0.86, cx + r * 0.38, cy + r * 0.34], fill=lit_col)
+    draw.ellipse([cx - r * 0.66, cy - r * 0.70, cx - r * 0.14, cy - r * 0.24], fill=spec_col)
+
+
 @dataclass
 class SceneSpec:
     narration: str = ""
@@ -443,30 +479,31 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_r"] = 10.0 * facing
         pose["elb_r"] = -14.0 * facing
     elif action == "kneel":
-        pose["bob"] = math.sin(t_sec * 2.0) * 2.0 * scale
-        pose["crouch"] = 58.0 * scale
-        pose["torso_lean"] = 22.0 * facing
-        pose["head_tilt"] = 28.0 * facing
-        pose["hip_l"] = 68.0 * facing
-        pose["knee_l"] = -125.0 * facing
-        pose["hip_r"] = -55.0 * facing
-        pose["knee_r"] = -95.0 * facing
-        pose["sh_l"] = 16.0 * facing
-        pose["elb_l"] = -38.0 * facing
-        pose["sh_r"] = 28.0 * facing
-        pose["elb_r"] = -42.0 * facing
+        pose["bob"] = math.sin(t_sec * 2.0) * 1.5 * scale
+        pose["crouch"] = 28.0 * scale
+        pose["torso_lean"] = 14.0 * facing
+        pose["head_tilt"] = 16.0 * facing
+        pose["hip_l"] = 60.0 * facing
+        pose["knee_l"] = -68.0 * facing
+        pose["hip_r"] = -16.0 * facing
+        pose["knee_r"] = -58.0 * facing
+        pose["sh_l"] = 20.0 * facing
+        pose["elb_l"] = -26.0 * facing
+        pose["sh_r"] = 30.0 * facing
+        pose["elb_r"] = -32.0 * facing
     elif action == "study":
-        pose["crouch"] = 40.0 * scale
-        pose["torso_lean"] = 36.0 * facing
-        pose["head_tilt"] = 26.0 * facing
-        pose["hip_l"] = 76.0 * facing
-        pose["knee_l"] = -88.0 * facing
-        pose["hip_r"] = 68.0 * facing
-        pose["knee_r"] = -84.0 * facing
-        pose["sh_l"] = 52.0 * facing
+        pose["bob"] = math.sin(t_sec * 2.2) * 2.0 * scale
+        pose["crouch"] = 6.0 * scale
+        pose["torso_lean"] = 14.0 * facing
+        pose["head_tilt"] = 12.0 * facing
+        pose["hip_l"] = 14.0 * facing
+        pose["knee_l"] = -10.0 * facing
+        pose["hip_r"] = -12.0 * facing
+        pose["knee_r"] = -6.0 * facing
+        pose["sh_l"] = 44.0 * facing
         pose["elb_l"] = 34.0 * facing
-        pose["sh_r"] = (56.0 + math.sin(t_sec * 4.0) * 8.0) * facing
-        pose["elb_r"] = 38.0 * facing
+        pose["sh_r"] = (50.0 + math.sin(t_sec * 4.0) * 6.0) * facing
+        pose["elb_r"] = 42.0 * facing
     elif action == "pull_blindfold":
         pull = _ease_in_out(min(1.0, progress * 1.45))
         pose["torso_lean"] = (6.0 - 8.0 * pull) * facing
@@ -501,10 +538,19 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["elb_r"] = -18.0
     elif action == "fall":
         drop = _ease_in_out(progress)
-        pose["crouch"] = 30.0 * drop * scale
-        pose["torso_lean"] = (15.0 + 42.0 * drop) * facing
-        pose["sh_l"] = (110.0 + 40.0 * drop) * facing
-        pose["sh_r"] = (-110.0 - 30.0 * drop) * facing
+        wobble = math.sin(t_sec * 9.0) * 6.0
+        pose["bob"] = abs(math.sin(t_sec * 7.5)) * 5.0 * scale
+        pose["crouch"] = (8.0 + 10.0 * drop) * scale
+        pose["torso_lean"] = (-4.0 + wobble * 0.5) * facing
+        pose["head_tilt"] = -6.0 * facing
+        pose["hip_l"] = 20.0 * facing
+        pose["knee_l"] = -18.0 * facing
+        pose["hip_r"] = -16.0 * facing
+        pose["knee_r"] = -10.0 * facing
+        pose["sh_l"] = (128.0 + wobble * 2.5) * facing
+        pose["elb_l"] = 22.0 * facing
+        pose["sh_r"] = -(118.0 + wobble * 2.5) * facing
+        pose["elb_r"] = -22.0 * facing
     elif action == "bed_phone":
         pose["crouch"] = 54.0 * scale
         pose["torso_lean"] = -58.0 * facing
@@ -566,8 +612,9 @@ def _draw_capsule_limb(
     width: int,
     rim_color: tuple[int, int, int] | None = None,
     rim_offset: tuple[float, float] = (-2.0, -2.0),
+    shading_3d: bool = False,
 ) -> None:
-    """Draw a smooth capsule-style stickman limb with contrast outline and optional 2px rim light."""
+    """Draw a smooth capsule-style stickman limb with contrast outline and optional 2px rim / 3D shading."""
     outer_w = width + 5
     r_out = outer_w * 0.5
     r_in = width * 0.5
@@ -582,9 +629,31 @@ def _draw_capsule_limb(
     draw.ellipse([p1[0] - r_out, p1[1] - r_out, p1[0] + r_out, p1[1] + r_out], fill=outline_color)
     draw.ellipse([p2[0] - r_out, p2[1] - r_out, p2[0] + r_out, p2[1] + r_out], fill=outline_color)
 
-    draw.line([p1, p2], fill=fill_color, width=width)
-    draw.ellipse([p1[0] - r_in, p1[1] - r_in, p1[0] + r_in, p1[1] + r_in], fill=fill_color)
-    draw.ellipse([p2[0] - r_in, p2[1] - r_in, p2[0] + r_in, p2[1] + r_in], fill=fill_color)
+    if shading_3d:
+        dark_col = _shade_color(fill_color, 0.72)
+        draw.line([p1, p2], fill=dark_col, width=width)
+        draw.ellipse([p1[0] - r_in, p1[1] - r_in, p1[0] + r_in, p1[1] + r_in], fill=dark_col)
+        draw.ellipse([p2[0] - r_in, p2[1] - r_in, p2[0] + r_in, p2[1] + r_in], fill=dark_col)
+        shift = max(1.0, width * 0.09)
+        lp1 = (p1[0] - shift, p1[1] - shift)
+        lp2 = (p2[0] - shift, p2[1] - shift)
+        mid_w = max(2, int(width * 0.78))
+        r_mid = mid_w * 0.5
+        draw.line([lp1, lp2], fill=fill_color, width=mid_w)
+        draw.ellipse([lp1[0] - r_mid, lp1[1] - r_mid, lp1[0] + r_mid, lp1[1] + r_mid], fill=fill_color)
+        draw.ellipse([lp2[0] - r_mid, lp2[1] - r_mid, lp2[0] + r_mid, lp2[1] + r_mid], fill=fill_color)
+        hi_col = _shade_color(fill_color, 1.24)
+        hi_w = max(2, int(width * 0.34))
+        r_hi = hi_w * 0.5
+        hp1 = (p1[0] - shift * 1.9, p1[1] - shift * 1.9)
+        hp2 = (p2[0] - shift * 1.9, p2[1] - shift * 1.9)
+        draw.line([hp1, hp2], fill=hi_col, width=hi_w)
+        draw.ellipse([hp1[0] - r_hi, hp1[1] - r_hi, hp1[0] + r_hi, hp1[1] + r_hi], fill=hi_col)
+        draw.ellipse([hp2[0] - r_hi, hp2[1] - r_hi, hp2[0] + r_hi, hp2[1] + r_hi], fill=hi_col)
+    else:
+        draw.line([p1, p2], fill=fill_color, width=width)
+        draw.ellipse([p1[0] - r_in, p1[1] - r_in, p1[0] + r_in, p1[1] + r_in], fill=fill_color)
+        draw.ellipse([p2[0] - r_in, p2[1] - r_in, p2[0] + r_in, p2[1] + r_in], fill=fill_color)
 
 
 def _draw_face_expression(
@@ -757,9 +826,13 @@ def _draw_stickman(
     scarf_col = _parse_color(out_cfg.get("scarf"), (16, 185, 129) if is_hero else (244, 63, 94))
     shoe_col = _parse_color(out_cfg.get("shoes"), (59, 130, 246) if is_hero else (71, 85, 105))
 
-    # Ground shadow + hero emotional aura behind head/torso
-    shadow_w = 64 * scale if cartoon_style else 58 * scale
-    draw.ellipse([base_x - shadow_w, ground_y - 10, base_x + shadow_w, ground_y + 14], fill=(16, 18, 26) if not cartoon_style else (96, 54, 28))
+    # Ground contact shadow + ambient occlusion + hero aura
+    shadow_w = 68 * scale if cartoon_style else 58 * scale
+    if cartoon_style:
+        draw.ellipse([base_x - shadow_w * 1.15, ground_y - 10, base_x + shadow_w * 1.15, ground_y + 20], fill=(122, 72, 38))
+        draw.ellipse([base_x - shadow_w * 0.72, ground_y - 6, base_x + shadow_w * 0.72, ground_y + 12], fill=(64, 34, 18))
+    else:
+        draw.ellipse([base_x - shadow_w, ground_y - 10, base_x + shadow_w, ground_y + 14], fill=(16, 18, 26))
     if is_hero and not cartoon_style:
         aura_r = 88 * scale
         aura_col = (210, 56, 72) if emotion == "heartbroken" else (accent[0] // 3, accent[1] // 3, accent[2] // 3)
@@ -780,13 +853,13 @@ def _draw_stickman(
         tail_mid = (tie_x - facing * 22 * scale, tie_y + 22 * scale + sway * 0.5)
         tail_tip = (tie_x - facing * 34 * scale, tie_y + 52 * scale + sway)
         hair_col = (44, 34, 52) if cartoon_style else color
-        _draw_capsule_limb(draw, (tie_x, tie_y), tail_mid, hair_col, outline, max(6, int(13 * scale)), rim_color=rim, rim_offset=rim_off)
-        _draw_capsule_limb(draw, tail_mid, tail_tip, hair_col, outline, max(4, int(9 * scale)), rim_color=rim, rim_offset=rim_off)
+        _draw_capsule_limb(draw, (tie_x, tie_y), tail_mid, hair_col, outline, max(6, int(13 * scale)), rim_color=rim, rim_offset=rim_off, shading_3d=cartoon_style)
+        _draw_capsule_limb(draw, tail_mid, tail_tip, hair_col, outline, max(4, int(9 * scale)), rim_color=rim, rim_offset=rim_off, shading_3d=cartoon_style)
         draw.ellipse([tie_x - 6 * scale, tie_y - 6 * scale, tie_x + 6 * scale, tie_y + 6 * scale], fill=accent, outline=outline, width=2)
 
     # Back limbs -> torso (+ colorful 3D sweater / flared tunic) -> head -> front limbs
     for p1, p2 in [(pelvis, l_knee), (l_knee, l_foot), (neck, l_elb), (l_elb, l_hand)]:
-        _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off)
+        _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off, shading_3d=cartoon_style)
 
     if gender == "girl":
         waist = (pelvis[0] * 0.65 + neck[0] * 0.35, pelvis[1] * 0.65 + neck[1] * 0.35)
@@ -802,28 +875,31 @@ def _draw_stickman(
         draw.line([(pelvis[0] - hem_w, hem_y), (pelvis[0] + hem_w, hem_y)], fill=accent, width=max(2, int(3 * scale)))
 
     if cartoon_style:
-        _draw_capsule_limb(draw, pelvis, neck, sweater_col, outline, torso_w, rim_color=None)
-        # Sweater highlight + buttons + cozy neck scarf
+        _draw_capsule_limb(draw, pelvis, neck, sweater_col, outline, torso_w, rim_color=None, shading_3d=True)
+        # Ribbed sweater hem, center fold/buttons, and volumetric neck scarf
+        _draw_capsule_limb(draw, (pelvis[0] - 11 * scale, pelvis[1] + 4 * scale), (pelvis[0] + 11 * scale, pelvis[1] + 4 * scale), _shade_color(sweater_col, 0.78), outline, max(6, int(11 * scale)), shading_3d=True)
         mid_t = ((pelvis[0] + neck[0]) * 0.5, (pelvis[1] + neck[1]) * 0.5)
         for dy_b in (-14 * scale, 12 * scale):
             bx = mid_t[0] + 4 * facing * scale
             by = mid_t[1] + dy_b
-            draw.ellipse([bx - 4 * scale, by - 4 * scale, bx + 4 * scale, by + 4 * scale], fill=(42, 34, 28))
-        # Scarf wrap & dangling tail
-        _draw_capsule_limb(draw, (neck[0] - 18 * scale, neck[1] + 8 * scale), (neck[0] + 18 * scale, neck[1] + 8 * scale), scarf_col, outline, max(8, int(14 * scale)))
-        _draw_capsule_limb(draw, (neck[0] + 8 * facing * scale, neck[1] + 10 * scale), (neck[0] + 18 * facing * scale, neck[1] + 44 * scale), scarf_col, outline, max(6, int(11 * scale)))
+            draw.ellipse([bx - 4.5 * scale, by - 4.5 * scale, bx + 4.5 * scale, by + 4.5 * scale], fill=(38, 28, 22))
+        _draw_capsule_limb(draw, (neck[0] - 18 * scale, neck[1] + 8 * scale), (neck[0] + 18 * scale, neck[1] + 8 * scale), scarf_col, outline, max(8, int(14 * scale)), shading_3d=True)
+        _draw_capsule_limb(draw, (neck[0] + 8 * facing * scale, neck[1] + 10 * scale), (neck[0] + 18 * facing * scale, neck[1] + 44 * scale), scarf_col, outline, max(6, int(11 * scale)), shading_3d=True)
     else:
         _draw_capsule_limb(draw, pelvis, neck, color, outline, torso_w, rim_color=rim, rim_offset=rim_off)
 
     for p1, p2 in [(pelvis, r_knee), (r_knee, r_foot), (neck, r_elb), (r_elb, r_hand)]:
-        _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off)
+        _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off, shading_3d=cartoon_style)
 
     if cartoon_style:
-        # Rounded colorful sneakers & warm hands
+        # 3D rounded sneakers with white sole & toe shine + spherical hands
+        shoe_hi = _shade_color(shoe_col, 1.32)
         for fx, fy in (l_foot, r_foot):
-            draw.ellipse([fx - 15 * scale, fy - 7 * scale, fx + 19 * scale, fy + 10 * scale], fill=shoe_col, outline=outline, width=max(2, int(3 * scale)))
+            draw.ellipse([fx - 15 * scale, fy + 2 * scale, fx + 19 * scale, fy + 11 * scale], fill=(244, 247, 252), outline=outline, width=max(2, int(2.5 * scale)))
+            draw.ellipse([fx - 15 * scale, fy - 8 * scale, fx + 18 * scale, fy + 7 * scale], fill=shoe_col, outline=outline, width=max(2, int(2.5 * scale)))
+            draw.ellipse([fx - 8 * scale, fy - 6 * scale, fx + 8 * scale, fy + 1 * scale], fill=shoe_hi)
         for hx_p, hy_p in (l_hand, r_hand):
-            draw.ellipse([hx_p - 9 * scale, hy_p - 9 * scale, hx_p + 9 * scale, hy_p + 9 * scale], fill=head_col, outline=outline, width=max(2, int(3 * scale)))
+            _draw_3d_sphere(draw, hx_p, hy_p, 9.5 * scale, head_col, outline, outline_w=max(2, int(2.5 * scale)))
 
     # Head with rim halo (classic) or 3D shading + hair tuft (cartoon_3d)
     if cartoon_style and gender != "girl" and out_cfg.get("hair", "tuft") == "tuft":
@@ -831,46 +907,43 @@ def _draw_stickman(
         for dx_h, dy_h, tx, ty in ((-8, -head_r, -16, -head_r - 22), (0, -head_r, 2, -head_r - 26), (9, -head_r, 18, -head_r - 20)):
             draw.line([(head_center[0] + dx_h * scale, head_center[1] + dy_h * 0.92), (head_center[0] + tx * scale, head_center[1] + ty * 0.92)], fill=tuft_col, width=max(4, int(7 * scale)))
 
-    if rim is not None:
-        draw.ellipse(
-            [
-                head_center[0] - head_r - 3 + rim_off[0],
-                head_center[1] - head_r - 3 + rim_off[1],
-                head_center[0] + head_r + 3 + rim_off[0],
-                head_center[1] + head_r + 3 + rim_off[1],
-            ],
-            fill=rim,
-        )
-    draw.ellipse(
-        [
-            head_center[0] - head_r - 3,
-            head_center[1] - head_r - 3,
-            head_center[0] + head_r + 3,
-            head_center[1] + head_r + 3,
-        ],
-        fill=outline,
-    )
-    draw.ellipse(
-        [
-            head_center[0] - head_r,
-            head_center[1] - head_r,
-            head_center[0] + head_r,
-            head_center[1] + head_r,
-        ],
-        fill=head_col,
-        outline=(outline if cartoon_style else (accent if is_hero else (86, 94, 112))),
-        width=max(2, int(3 * scale)),
-    )
     if cartoon_style:
-        # 3D-style glossy highlight & soft rosy cheeks
-        draw.ellipse(
-            [head_center[0] - head_r * 0.65, head_center[1] - head_r * 0.72, head_center[0] - head_r * 0.12, head_center[1] - head_r * 0.28],
-            fill=(255, 250, 245),
-        )
+        _draw_3d_sphere(draw, head_center[0], head_center[1], head_r, head_col, outline, outline_w=max(2, int(3 * scale)))
         for sx in (-0.42, 0.42):
             cx_k = head_center[0] + (facing * head_r * 0.18) + sx * head_r * 0.85
             cy_k = head_center[1] + head_r * 0.34
             draw.ellipse([cx_k - 7 * scale, cy_k - 4 * scale, cx_k + 7 * scale, cy_k + 4 * scale], fill=(255, 168, 168))
+    else:
+        if rim is not None:
+            draw.ellipse(
+                [
+                    head_center[0] - head_r - 3 + rim_off[0],
+                    head_center[1] - head_r - 3 + rim_off[1],
+                    head_center[0] + head_r + 3 + rim_off[0],
+                    head_center[1] + head_r + 3 + rim_off[1],
+                ],
+                fill=rim,
+            )
+        draw.ellipse(
+            [
+                head_center[0] - head_r - 3,
+                head_center[1] - head_r - 3,
+                head_center[0] + head_r + 3,
+                head_center[1] + head_r + 3,
+            ],
+            fill=outline,
+        )
+        draw.ellipse(
+            [
+                head_center[0] - head_r,
+                head_center[1] - head_r,
+                head_center[0] + head_r,
+                head_center[1] + head_r,
+            ],
+            fill=head_col,
+            outline=accent if is_hero else (86, 94, 112),
+            width=max(2, int(3 * scale)),
+        )
 
     if blindfolded:
         by = head_center[1] - head_r * 0.1
@@ -1520,29 +1593,85 @@ def _draw_data_chart(
         rows = max(1, min(4, int(chart.get("rows", 3))))
         cut_ratio = _clamp(float(chart.get("cut_ratio", 0.7)), 0.0, 0.9)
         total_items = cols * rows
-        keep_count = max(1, total_items - int(round(total_items * cut_ratio)))
+        if chart.get("keep_count") is not None:
+            keep_count = max(1, min(total_items, int(chart["keep_count"])))
+        else:
+            keep_count = max(1, total_items - int(math.floor(total_items * cut_ratio + 0.5)))
         palette = [(250, 204, 21), (56, 249, 255), (74, 222, 128), (249, 115, 22), (168, 85, 247)]
+        is_falling = bool(chart.get("falling", False))
+
+        def _draw_3d_monitor(px: float, py: float, mw: float, mh: float, body_col: tuple[int, int, int], tilt_deg: float = 0.0, keep_glow: bool = False, cut_mark: bool = False) -> None:
+            body_sh = _shade_color(body_col, 0.65)
+            scr_col = (224, 244, 255)
+            if abs(tilt_deg) > 1.5:
+                # Rotated tumbling 3D monitor for animated falling shots
+                rad = math.radians(tilt_deg)
+                cs, sn = math.cos(rad), math.sin(rad)
+                def _rot(dx: float, dy: float) -> tuple[float, float]:
+                    return (px + dx * cs - dy * sn, py + dx * sn + dy * cs)
+                hw, hh = mw * 0.5, mh * 0.45
+                sh_poly = [_rot(-hw + 6, -hh + 6), _rot(hw + 6, -hh + 6), _rot(hw + 6, hh + 6), _rot(-hw + 6, hh + 6)]
+                draw.polygon(sh_poly, fill=body_sh)
+                bd_poly = [_rot(-hw, -hh), _rot(hw, -hh), _rot(hw, hh), _rot(-hw, hh)]
+                draw.polygon(bd_poly, fill=body_col, outline=(22, 26, 38), width=3)
+                sc_poly = [_rot(-hw + 9, -hh + 8), _rot(hw - 9, -hh + 8), _rot(hw - 9, hh - 8), _rot(-hw + 9, hh - 8)]
+                draw.polygon(sc_poly, fill=scr_col, outline=(56, 82, 112), width=2)
+                draw.line([_rot(-hw * 0.5, -hh - 26), _rot(-hw * 0.5, -hh - 6)], fill=(255, 255, 255), width=4)
+                draw.line([_rot(hw * 0.45, -hh - 34), _rot(hw * 0.45, -hh - 10)], fill=(185, 230, 255), width=3)
+                return
+            if keep_glow:
+                draw.rounded_rectangle([px - 5, py - 5, px + mw + 5, py + mh - 7], radius=14, fill=(34, 197, 94), outline=(220, 255, 235), width=3)
+            # 3D side extrusion shadow + colorful chassis + glossy angled glass streak + pedestal foot
+            draw.rounded_rectangle([px + 5, py + 5, px + mw + 5, py + mh - 7], radius=10, fill=body_sh)
+            draw.rounded_rectangle([px, py, px + mw, py + mh - 12], radius=10, fill=body_col, outline=(24, 28, 40), width=4)
+            draw.rectangle([px + 10, py + 10, px + mw - 10, py + mh - 24], fill=scr_col)
+            draw.polygon([(px + 14, py + 12), (px + mw * 0.46, py + 12), (px + 22, py + mh - 26), (px + 14, py + mh - 26)], fill=(248, 253, 255))
+            draw.rectangle([px + mw // 2 - 10, py + mh - 12, px + mw // 2 + 10, py + mh + 4], fill=(42, 48, 62))
+            draw.rounded_rectangle([px + mw // 2 - 22, py + mh + 1, px + mw // 2 + 22, py + mh + 7], radius=3, fill=(64, 72, 92))
+            if cut_mark:
+                draw.line([(px + 12, py + 8), (px + mw - 12, py + mh - 18)], fill=(239, 68, 68), width=10)
+                draw.line([(px + mw - 12, py + 8), (px + 12, py + mh - 18)], fill=(239, 68, 68), width=10)
+
         cw, ch, gap_x, gap_y = 112, 76, 36, 32
         x0 = (WIDTH - (cols * cw + (cols - 1) * gap_x)) // 2
         y0 = 408
         for r in range(rows):
             ry = y0 + r * (ch + gap_y)
-            draw.rectangle([110, ry + ch + 4, WIDTH - 110, ry + ch + 18], fill=(138, 76, 36), outline=(42, 24, 14), width=2)
+            draw.rounded_rectangle([110, ry + ch + 4, WIDTH - 110, ry + ch + 20], radius=5, fill=(138, 76, 36), outline=(42, 24, 14), width=2)
             for c in range(cols):
                 idx = r * cols + c
                 is_cut = idx >= keep_count
-                if is_cut and progress > 0.72:
+                if not is_falling and is_cut and progress > 0.72:
                     continue
                 mx = x0 + c * (cw + gap_x)
                 col = palette[idx % len(palette)]
-                draw.rounded_rectangle([mx, ry, mx + cw, ry + ch - 12], radius=10, fill=col, outline=(24, 28, 40), width=4)
-                draw.rectangle([mx + 10, ry + 10, mx + cw - 10, ry + ch - 24], fill=(235, 248, 255))
-                draw.rectangle([mx + cw // 2 - 10, ry + ch - 12, mx + cw // 2 + 10, ry + ch + 4], fill=(42, 48, 62))
-                if is_cut and progress > 0.28:
-                    draw.line([(mx + 12, ry + 8), (mx + cw - 12, ry + ch - 18)], fill=(239, 68, 68), width=10)
-                    draw.line([(mx + cw - 12, ry + 8), (mx + 12, ry + ch - 18)], fill=(239, 68, 68), width=10)
+                tilt = math.sin(t_sec * 6.5 + idx * 1.1) * 14.0 if is_falling else 0.0
+                cx_m = mx + cw * 0.5
+                cy_m = ry + ch * 0.5 + (math.sin(t_sec * 4.5 + idx) * 6.0 if is_falling else 0.0)
+                if is_falling:
+                    _draw_3d_monitor(cx_m, cy_m, cw, ch, col, tilt_deg=tilt)
+                else:
+                    _draw_3d_monitor(mx, ry, cw, ch, col, keep_glow=(not is_cut and progress > 0.72), cut_mark=(is_cut and progress > 0.28))
+
+        if is_falling:
+            # Actively falling monitors visible on both sides of the hero (works inside close_up too!)
+            drop_lanes = [
+                (295, -24.0, 0.00),
+                (385, 19.0, 0.32),
+                (695, -21.0, 0.16),
+                (785, 26.0, 0.52),
+                (325, 15.0, 0.72),
+                (745, -18.0, 0.85),
+            ]
+            for di, (fx_base, tilt_d, ph) in enumerate(drop_lanes):
+                drop_frac = (t_sec * 0.52 + ph) % 1.0
+                fy = 525.0 + drop_frac * 560.0
+                fx = fx_base + math.sin(t_sec * 4.2 + di) * 18.0
+                col = palette[(di + 1) % len(palette)]
+                _draw_3d_monitor(fx, fy, 96, 68, col, tilt_deg=tilt_d + math.sin(t_sec * 5.0 + di) * 10.0)
     elif ctype == "grid_2x2":
         bx0, by0, bx1, by1 = 150, 395, 930, 720
+        draw.rounded_rectangle([bx0 + 8, by0 + 8, bx1 + 8, by1 + 8], radius=18, fill=(14, 24, 22))
         draw.rounded_rectangle([bx0, by0, bx1, by1], radius=18, fill=(22, 44, 42), outline=(146, 84, 38), width=10)
         mid_x, mid_y = (bx0 + bx1) // 2 + 30, (by0 + by1) // 2 + 12
         draw.line([(mid_x, by0 + 54), (mid_x, by1 - 24)], fill=(242, 248, 255), width=5)
@@ -1557,6 +1686,7 @@ def _draw_data_chart(
         boxes = [(bx0 + 225, by0 + 82, (250, 204, 21)), (mid_x + 95, by0 + 82, (56, 249, 255)), (bx0 + 225, mid_y + 34, (74, 222, 128)), (mid_x + 95, mid_y + 34, (168, 85, 247))]
         shown_n = max(1, min(4, int(progress * 5.0) + 1))
         for rx, ry, col in boxes[:shown_n]:
+            draw.rounded_rectangle([rx + 5, ry + 5, rx + 101, ry + 71], radius=10, fill=_shade_color(col, 0.62))
             draw.rounded_rectangle([rx, ry, rx + 96, ry + 66], radius=10, fill=col, outline=(255, 255, 255), width=3)
     elif ctype == "bars":
         fnt_b = load_font(26, bold=True)
@@ -1566,10 +1696,12 @@ def _draw_data_chart(
         r_lbl = str(chart.get("right_label", "AFTER")).upper()
         l_val = str(chart.get("left_value", "-$1.04B")).upper()
         r_val = str(chart.get("right_value", "+$309M")).upper()
+        draw.rounded_rectangle([283, base_y + 6, 453, base_y + 171], radius=12, fill=(132, 32, 44))
         draw.rounded_rectangle([275, base_y, 445, base_y + 165], radius=12, fill=(225, 68, 84), outline=(255, 220, 224), width=3)
         draw.text((312, base_y - 38), l_lbl, font=fnt_b, fill=(255, 190, 196))
         draw.text((295, base_y + 68), l_val, font=fnt_b, fill=(255, 255, 255))
         rise_h = int(125 * _ease_in_out(progress)) + 16
+        draw.rounded_rectangle([643, base_y - rise_h + 6, 813, base_y + 6], radius=12, fill=(20, 118, 56))
         draw.rounded_rectangle([635, base_y - rise_h, 805, base_y], radius=12, fill=(34, 197, 94), outline=(220, 255, 232), width=3)
         draw.text((675, base_y + 15), r_lbl, font=fnt_b, fill=(185, 255, 210))
         draw.text((658, base_y - rise_h - 38), r_val, font=fnt_b, fill=(165, 255, 198))
@@ -2022,6 +2154,7 @@ def render_scene_frame(
                 _draw_speech_bubble(draw, scene.second_speech_bubble, shx, shy)
 
         hero_out = scene.hero_outfit or ({"sweater": theme.get("outfit", theme["accent"]), "scarf": theme.get("scarf", (16, 185, 129))} if cartoon_style else None)
+        hero_scale = 1.38 if cartoon_style else 1.24
         hx, hy, head_x, head_y = _draw_stickman(
             draw=draw,
             base_x=char_x,
@@ -2029,7 +2162,7 @@ def render_scene_frame(
             action=scene.action,
             t_sec=scene_t,
             progress=progress,
-            scale=1.24,
+            scale=hero_scale,
             color=theme["stick"],
             accent=theme["accent"],
             facing=1,
@@ -2067,28 +2200,31 @@ def render_scene_frame(
         cam_mode = str(scene.camera).lower().strip()
         zoom = 1.0
         if cam_mode == "close_up":
-            zoom = 2.55
+            zoom = 1.72
         elif cam_mode == "medium":
-            zoom = 1.65
+            zoom = 1.38
         elif cam_mode == "zoom_in":
-            zoom = _lerp(1.0, 2.35, _ease_in_out(progress))
+            zoom = _lerp(1.0, 1.65, _ease_in_out(progress))
         elif cam_mode == "zoom_out":
-            zoom = _lerp(2.35, 1.0, _ease_in_out(progress))
+            zoom = _lerp(1.65, 1.0, _ease_in_out(progress))
         else:
             try:
-                zoom = _clamp(float(cam_mode), 1.0, 3.0)
+                zoom = _clamp(float(cam_mode), 1.0, 2.4)
             except ValueError:
                 zoom = 1.0
         if zoom > 1.02:
-            cw, ch = WIDTH / zoom, HEIGHT / zoom
+            stage_h = 1310
+            cw, ch = WIDTH / zoom, stage_h / zoom
             cx = _clamp(cam_target[0], cw * 0.5, WIDTH - cw * 0.5)
-            cy = _clamp(cam_target[1], ch * 0.5, HEIGHT - ch * 0.5)
+            cy = _clamp(cam_target[1] + 28.0, ch * 0.5, stage_h - ch * 0.5)
             x0, y0 = int(round(cx - cw * 0.5)), int(round(cy - ch * 0.5))
-            x1, y1 = min(WIDTH, int(round(x0 + cw))), min(HEIGHT, int(round(y0 + ch)))
-            frame = frame.crop((x0, y0, x1, y1)).resize((WIDTH, HEIGHT), Image.Resampling.BICUBIC)
+            x1, y1 = min(WIDTH, int(round(x0 + cw))), min(stage_h, int(round(y0 + ch)))
+            stage_crop = frame.crop((x0, y0, x1, y1)).resize((WIDTH, stage_h), Image.Resampling.BICUBIC)
+            frame.paste(stage_crop, (0, 0))
             draw = ImageDraw.Draw(frame)
+            draw.line([(0, stage_h), (WIDTH, stage_h)], fill=theme["accent"], width=4)
             if burst is not None:
-                burst = ((burst[0] - x0) * (WIDTH / max(1, x1 - x0)), (burst[1] - y0) * (HEIGHT / max(1, y1 - y0)))
+                burst = ((burst[0] - x0) * (WIDTH / max(1, x1 - x0)), (burst[1] - y0) * (stage_h / max(1, y1 - y0)))
 
     if scene.thermometer:
         frame = _draw_thermometer_hud(frame, scene.thermometer, progress, scene_t, theme)
