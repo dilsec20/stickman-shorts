@@ -2638,6 +2638,71 @@ def _snare_or_hat(sr: int, rng: np.random.Generator, is_hat: bool = True) -> np.
     return snare.astype(np.float32)
 
 
+def _footstep_sfx(sr: int, pitch_shift: float = 1.0) -> np.ndarray:
+    """Brisk energetic running sneaker footstep thud."""
+    dur = 0.095
+    n = max(1, int(dur * sr))
+    t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
+    f_env = (42.0 + 70.0 * np.exp(-t * 48.0)) * pitch_shift
+    ph = np.cumsum(2.0 * np.pi * f_env / sr)
+    thud = np.sin(ph) * np.exp(-t * 36.0) * 0.55
+    snap = np.sin(2.0 * np.pi * 620.0 * pitch_shift * t) * np.exp(-t * 110.0) * 0.22
+    return (thud + snap).astype(np.float32)
+
+
+def _fall_whistle_sfx(sr: int, dur_sec: float = 0.44) -> np.ndarray:
+    """Descending cartoon/cinema fall pitch drop ending in a low thud."""
+    n = max(1, int(dur_sec * sr))
+    t = np.linspace(0.0, dur_sec, n, endpoint=False, dtype=np.float32)
+    freq = 540.0 * np.exp(-t * 3.4) + 95.0
+    ph = np.cumsum(2.0 * np.pi * freq / sr)
+    whistle = np.sin(ph) * np.sin(np.pi * np.minimum(1.0, t / (dur_sec * 0.85))) * 0.36
+    thud_t = np.maximum(0.0, t - dur_sec * 0.78)
+    thud = np.where(t >= dur_sec * 0.78, np.sin(2.0 * np.pi * 58.0 * thud_t) * np.exp(-thud_t * 28.0) * 0.55, 0.0)
+    return (whistle + thud).astype(np.float32)
+
+
+def _coin_clink_sfx(sr: int, pitch_shift: float = 1.0) -> np.ndarray:
+    """Crisp bright metallic coin chime."""
+    dur = 0.28
+    n = max(1, int(dur * sr))
+    t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
+    c1 = np.sin(2.0 * np.pi * 1975.5 * pitch_shift * t) * np.exp(-t * 18.0)
+    c2 = np.sin(2.0 * np.pi * 2637.0 * pitch_shift * t) * np.exp(-t * 22.0)
+    return ((c1 * 0.45 + c2 * 0.35) * (1.0 - np.exp(-t * 500.0))).astype(np.float32)
+
+
+def _confetti_pop_sfx(sr: int, rng: np.random.Generator) -> np.ndarray:
+    """Crisp celebratory burst + bright high sparkle."""
+    dur = 0.18
+    n = max(1, int(dur * sr))
+    t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
+    noise = rng.standard_normal(n).astype(np.float32)
+    pop = np.sin(2.0 * np.pi * 180.0 * np.exp(-t * 24.0) * t) * np.exp(-t * 32.0) * 0.50
+    fizz = np.diff(noise, prepend=noise[0]) * np.exp(-t * 26.0) * 0.38
+    return (pop + fizz).astype(np.float32)
+
+
+def _phone_chime_sfx(sr: int) -> np.ndarray:
+    """Soft muted late-night notification blip for bed_phone scrolling scenes."""
+    dur = 0.15
+    n = max(1, int(dur * sr))
+    t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
+    b1 = np.where(t < 0.06, np.sin(2.0 * np.pi * 1320.0 * t) * np.exp(-t * 40.0), 0.0)
+    b2 = np.where(t >= 0.055, np.sin(2.0 * np.pi * 1760.0 * (t - 0.055)) * np.exp(-(t - 0.055) * 35.0), 0.0)
+    return ((b1 + b2) * 0.28).astype(np.float32)
+
+
+def _pickaxe_hit_sfx(sr: int, rng: np.random.Generator) -> np.ndarray:
+    """Sharp metallic tool strike + short rock crunch."""
+    dur = 0.16
+    n = max(1, int(dur * sr))
+    t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
+    clink = (np.sin(2.0 * np.pi * 1560.0 * t) + 0.6 * np.sin(2.0 * np.pi * 2480.0 * t)) * np.exp(-t * 34.0) * 0.36
+    crunch = rng.standard_normal(n).astype(np.float32) * np.exp(-t * 28.0) * 0.25
+    return (clink + crunch).astype(np.float32)
+
+
 def _stereo_hall_reverb(stereo: np.ndarray, sr: int, wet: float = 0.34) -> np.ndarray:
     """Multi-tap warm stereo cathedral/hall reverb using pure NumPy vector delays."""
     n = stereo.shape[1]
@@ -2757,8 +2822,134 @@ def synthesize_ambient_wav(
         ([110.00], [220.00, 261.63, 329.63, 440.00], [440.00, 523.25, 659.25, 523.25]),  # Am7
         ([87.31], [174.61, 220.00, 261.63, 392.00], [392.00, 440.00, 523.25, 659.25]),  # Fadd9
     ]
+    gym_drive = [
+        ([82.41], [164.81, 246.94, 329.63, 392.00], [329.63, 392.00, 493.88, 659.25]),  # Em power
+        ([98.00], [196.00, 293.66, 392.00, 493.88], [392.00, 493.88, 587.33, 783.99]),  # G drive
+        ([110.00], [220.00, 329.63, 440.00, 523.25], [440.00, 523.25, 659.25, 880.00]),  # Am surge
+        ([123.47], [246.94, 369.99, 493.88, 587.33], [493.88, 587.33, 739.99, 987.77]),  # B peak
+    ]
+    lofi_sleep = [
+        ([130.81], [261.63, 311.13, 392.00], [392.00, 311.13]),  # Soft Cm7 lullaby
+        ([103.83], [207.65, 261.63, 311.13], [311.13, 261.63]),  # Abmaj7 calm
+    ]
 
-    if style == "sad_piano":
+    if len(cues) >= 2 and style != "sad_piano":
+        # Movie-grade per-scene adaptive scoring + synced action foley across every scene cut
+        sfx_gain = 1.0 if rich_pulse else 0.68
+        tick_idx = 0
+        for sc_idx, sc_c in enumerate(cues):
+            s0 = float(sc_c.get("start", 0.0))
+            s1 = float(sc_c.get("end", s0))
+            sdur = s1 - s0
+            if sdur <= 0.05:
+                continue
+            act = str(sc_c.get("action", "walk")).lower()
+            emo = str(sc_c.get("emotion", "none")).lower()
+            prop_s = str(sc_c.get("prop", "none")).lower()
+            weather_s = str(sc_c.get("weather", "none")).lower()
+            is_q = bool(sc_c.get("is_quote"))
+            has_vs = bool(sc_c.get("has_vertical_split"))
+            chart_fall = bool(sc_c.get("chart_falling"))
+
+            # Crisp cut transition sound between non-ending scenes
+            if sc_idx > 0 and not is_q:
+                if sc_c.get("transition") == "blink":
+                    _mix_stereo(buf, max(0, int((s0 - 0.14) * sample_rate)), _riser_whoosh(0.18, sample_rate, rng), gain=0.42 * sfx_gain, pan=0.0)
+                    _mix_stereo(buf, int(s0 * sample_rate), _sub_kick(sample_rate, 0.25, 130.0, 38.0, 1.5), gain=0.46 * sfx_gain, pan=0.0)
+                else:
+                    _mix_stereo(buf, max(0, int((s0 - 0.10) * sample_rate)), _riser_whoosh(0.16, sample_rate, rng), gain=0.30 * sfx_gain, pan=0.0)
+
+            if is_q:
+                oi = int(s0 * sample_rate)
+                _mix_stereo(buf, oi, _cinematic_boom(sample_rate, 1.4), gain=0.34, pan=0.0)
+                _mix_stereo(buf, oi, _felt_piano_note(220.0, sdur, sample_rate, 0.95), gain=0.52, pan=-0.1)
+                _mix_stereo(buf, oi, _felt_piano_note(440.0, sdur, sample_rate, 0.90), gain=0.48, pan=0.1)
+                _mix_stereo(buf, oi + int(0.18 * sample_rate), _felt_piano_note(659.25, sdur, sample_rate, 0.78), gain=0.40, pan=0.22)
+                continue
+
+            if act in ("bed_phone", "sleep", "rest") and not has_vs:
+                # Quiet sleepy night chill with subtle phone notification blip (0 drums)
+                _add_chord_prog(lofi_sleep, bar_dur=2.6, start_s=s0, end_s=s1, intensity=0.54, arp_rate=1.15, add_drums=False)
+                if sdur > 0.7:
+                    _mix_stereo(buf, int((s0 + 0.45) * sample_rate), _phone_chime_sfx(sample_rate), gain=0.50 * sfx_gain, pan=0.22)
+            elif act == "fall" or emo == "shocked":
+                # Sudden dramatic shock drop + falling whistle sting + sparse suspense drone
+                _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _sub_kick(sample_rate, 0.36, 150.0, 36.0, 1.7), gain=0.58 * sfx_gain, pan=0.0)
+                _mix_stereo(buf, int((s0 + 0.08) * sample_rate), _fall_whistle_sfx(sample_rate, 0.46), gain=0.52 * sfx_gain, pan=-0.15)
+                _add_chord_prog(minor_ache, bar_dur=2.4, start_s=s0, end_s=s1, intensity=0.68, arp_rate=0.68, add_drums=False)
+                hb = s0 + 0.45
+                while hb < s1 - 0.25:
+                    _mix_stereo(buf, int(hb * sample_rate), _sub_kick(sample_rate, 0.28, 78.0, 34.0, 1.4), gain=0.40 * sfx_gain, pan=0.0)
+                    hb += 0.85
+            elif act in ("bow", "kneel", "walk_away_sad") or emo in ("sad", "heartbroken"):
+                # Sparse intimate minor piano & warm cello ache (0 workout drums)
+                _add_chord_prog(minor_ache, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.78, arp_rate=0.60, add_drums=False)
+                if emo == "heartbroken":
+                    hb = s0 + 0.12
+                    while hb < s1 - 0.3:
+                        _mix_stereo(buf, int(hb * sample_rate), _sub_kick(sample_rate, 0.28, 82.0, 36.0, 1.4), gain=0.42 * sfx_gain, pan=0.0)
+                        hb += 0.92
+            elif act == "run":
+                # Energetic athletic running chase + fast workout beat + L/R sneaker footsteps
+                _add_chord_prog(gym_drive, bar_dur=1.4, start_s=s0, end_s=s1, intensity=1.14 * sfx_gain, arp_rate=0.25, add_drums=True)
+                ft = s0 + 0.10
+                step_side = 0
+                while ft < s1 - 0.10:
+                    pan_f = -0.32 if step_side % 2 == 0 else 0.32
+                    pitch_f = 0.96 + (step_side % 3) * 0.04
+                    _mix_stereo(buf, int(ft * sample_rate), _footstep_sfx(sample_rate, pitch_shift=pitch_f), gain=0.62 * sfx_gain, pan=pan_f)
+                    ft += 0.26
+                    step_side += 1
+            elif act in ("pull_up", "climb") or prop_s == "gym_bar":
+                # Heavy workout gym drive + sub beat
+                _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _cinematic_boom(sample_rate, 1.3), gain=0.50 * sfx_gain, pan=0.0)
+                _add_chord_prog(gym_drive, bar_dur=1.6, start_s=s0, end_s=s1, intensity=1.12 * sfx_gain, arp_rate=0.28, add_drums=True)
+            elif act in ("dig", "carry") or prop_s in ("rock_wall", "boulder"):
+                # Heavy earthy effort pulse + rhythmic pickaxe / rock hits
+                _add_chord_prog(dark_chase, bar_dur=1.8, start_s=s0, end_s=s1, intensity=0.98 * sfx_gain, arp_rate=0.38, add_drums=(act == "dig"))
+                if act == "dig":
+                    ht = s0 + 0.20
+                    while ht < s1 - 0.18:
+                        _mix_stereo(buf, int(ht * sample_rate), _pickaxe_hit_sfx(sample_rate, rng), gain=0.54 * sfx_gain, pan=0.20)
+                        ht += 0.58
+            elif act in ("study", "think", "sharpen") or emo == "focused" or has_vs:
+                # Sharp deep-focus ticking & rising study groove (contrasts cleanly with heavy/sleepy scenes)
+                focus_prog = dawn_bloom if sc_idx >= len(cues) // 2 else dark_chase
+                _add_chord_prog(focus_prog, bar_dur=1.8, start_s=s0, end_s=s1, intensity=0.86, arp_rate=0.32, add_drums=False)
+                tk = s0 + 0.12
+                while tk < s1 - 0.08:
+                    pan_tk = -0.35 if tick_idx % 2 == 0 else 0.35
+                    tt = np.linspace(0.0, 0.042, max(1, int(0.042 * sample_rate)), endpoint=False, dtype=np.float32)
+                    fq = 1650.0 if tick_idx % 2 == 0 else 1310.0
+                    tick_w = np.exp(-tt * 95.0) * np.sin(2.0 * np.pi * fq * tt) * 0.42
+                    _mix_stereo(buf, int(tk * sample_rate), tick_w, gain=0.56 * sfx_gain, pan=pan_tk)
+                    tk += 0.42
+                    tick_idx += 1
+                if has_vs and sdur > 0.8:
+                    _mix_stereo(buf, int((s0 + 0.35) * sample_rate), _phone_chime_sfx(sample_rate), gain=0.44 * sfx_gain, pan=-0.65)
+            elif act in ("breakthrough", "celebrate", "stand_tall") or emo == "winning":
+                # Bright celebratory fanfare / soaring breakthrough anthem
+                win_prog = dawn_bloom if sc_idx == 0 else heroic_rise
+                _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _sub_kick(sample_rate, 0.35, 140.0, 42.0, 1.6), gain=0.52 * sfx_gain, pan=0.0)
+                _add_chord_prog(win_prog, bar_dur=1.7, start_s=s0, end_s=s1, intensity=1.10 * sfx_gain, arp_rate=0.32, add_drums=True)
+            else:
+                _add_chord_prog(dawn_bloom, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.80, arp_rate=0.50, add_drums=False)
+
+            # Action & weather foley accents synced inside the scene window
+            if chart_fall:
+                for cf_off, cp in ((0.06, -0.4), (0.52, 0.4), (1.02, -0.25)):
+                    if cf_off + 0.35 < sdur:
+                        _mix_stereo(buf, int((s0 + cf_off) * sample_rate), _fall_whistle_sfx(sample_rate, 0.36), gain=0.44 * sfx_gain, pan=cp)
+            if weather_s == "confetti":
+                _mix_stereo(buf, int((s0 + 0.08) * sample_rate), _confetti_pop_sfx(sample_rate, rng), gain=0.52 * sfx_gain, pan=0.0)
+            if weather_s == "coins":
+                ct = s0 + 0.16
+                ci = 0
+                while ct < s1 - 0.15:
+                    _mix_stereo(buf, int(ct * sample_rate), _coin_clink_sfx(sample_rate, 0.94 + (ci % 4) * 0.05), gain=0.42 * sfx_gain, pan=-0.45 + 0.30 * (ci % 4))
+                    ct += 0.48
+                    ci += 1
+    elif style == "sad_piano":
         _add_chord_prog(minor_ache, bar_dur=2.4, intensity=0.88, arp_rate=0.60, add_drums=False)
     elif style == "tension_tick":
         _add_chord_prog(dark_chase, bar_dur=2.0, intensity=0.85, arp_rate=0.50, add_drums=False)
@@ -2776,56 +2967,9 @@ def synthesize_ambient_wav(
             tick_t += 0.333 if tick_t > duration_sec * 0.65 else step_t
             t_idx += 1
     elif style == "heartbreak_comeback":
-        # Act-aware cinema scoring aligned precisely to story scene_cues when provided
-        turn_t = duration_sec * 0.38
-        climax_t = duration_sec * 0.56
-        outro_t = duration_sec
-        if cues:
-            for sc_c in cues:
-                act_s = sc_c.get("action", "")
-                em_s = sc_c.get("emotion", "")
-                if act_s in ("study", "sharpen") or sc_c.get("transition") == "blink":
-                    turn_t = min(turn_t, float(sc_c.get("start", turn_t)))
-                if act_s in ("breakthrough", "celebrate", "stand_tall") or em_s in ("determined", "winning"):
-                    climax_t = min(climax_t, float(sc_c.get("start", climax_t)))
-                if sc_c.get("is_quote"):
-                    outro_t = float(sc_c.get("start", outro_t))
-
-        # Act 1: Rain-soaked heartbreak minor piano + warm sad cello + chest heartbeat
-        act1_end = max(1.5, min(turn_t, climax_t))
-        _add_chord_prog(minor_ache, bar_dur=2.2, start_s=0.0, end_s=act1_end + 0.3, intensity=1.04, arp_rate=0.52, add_drums=False)
-        hb_t = 0.0
-        while hb_t < act1_end - 0.3:
-            _mix_stereo(buf, int(hb_t * sample_rate), _sub_kick(sample_rate, 0.32, 84.0, 36.0, 1.5), gain=0.52, pan=0.0)
-            _mix_stereo(buf, int((hb_t + 0.24) * sample_rate), _sub_kick(sample_rate, 0.26, 72.0, 34.0, 1.3), gain=0.34, pan=0.0)
-            hb_t += 0.92
-        # Initial heartbreaking impact boom at 0.04s
-        _mix_stereo(buf, int(0.04 * sample_rate), _cinematic_boom(sample_rate, 1.6), gain=0.56, pan=0.0)
-
-        # Act 2 (Focus / Blink): Ticking ostinato + rising anticipation + whoosh into Breakthrough
-        if climax_t > act1_end + 0.4:
-            _add_chord_prog(dark_chase, bar_dur=1.8, start_s=act1_end, end_s=climax_t + 0.2, intensity=0.95, arp_rate=0.32, add_drums=False)
-            for k in range(int((climax_t - act1_end) / 0.45)):
-                _mix_stereo(buf, int((act1_end + k * 0.45) * sample_rate), _snare_or_hat(sample_rate, rng, is_hat=True), gain=0.28, pan=(-0.25 if k % 2 else 0.25))
-            # Airy riser sweeping right into Breakthrough
-            riser_len = min(1.8, climax_t - act1_end)
-            _mix_stereo(buf, int((climax_t - riser_len) * sample_rate), _riser_whoosh(riser_len, sample_rate, rng), gain=0.45, pan=0.0)
-
-        # Act 3 (Breakthrough / Winning): Sub-boom drop + soaring triumphant chords & 808 groove!
-        if outro_t > climax_t + 0.4:
-            _mix_stereo(buf, int(climax_t * sample_rate), _cinematic_boom(sample_rate, 2.2), gain=0.72, pan=0.0)
-            _add_chord_prog(heroic_rise, bar_dur=2.0, start_s=climax_t, end_s=outro_t, intensity=1.12, arp_rate=0.38, add_drums=True)
-
-        # Act 4 (Closing Quote Card): Soft final boom + resonant cathedral octave ring-out
-        if outro_t < duration_sec - 0.3:
-            oi = int(outro_t * sample_rate)
-            ring_dur = duration_sec - outro_t
-            _mix_stereo(buf, oi, _cinematic_boom(sample_rate, 1.4), gain=0.34, pan=0.0)
-            _mix_stereo(buf, oi, _felt_piano_note(220.0, ring_dur, sample_rate, 0.95), gain=0.52, pan=-0.1)
-            _mix_stereo(buf, oi, _felt_piano_note(440.0, ring_dur, sample_rate, 0.90), gain=0.48, pan=0.1)
-            _mix_stereo(buf, oi + int(0.18 * sample_rate), _felt_piano_note(659.25, ring_dur, sample_rate, 0.78), gain=0.40, pan=0.22)
+        # Fallback act scoring if cues < 2
+        _add_chord_prog(heroic_rise, bar_dur=2.0, intensity=1.0, arp_rate=0.40, add_drums=True)
     elif style == "uplifting_dawn":
-        # Swelling inspiring sunrise chords with soft victory groove on second half
         mid = duration_sec * 0.45
         _add_chord_prog(dawn_bloom, bar_dur=2.4, start_s=0.0, end_s=mid, intensity=0.80, arp_rate=0.55, add_drums=False)
         _mix_stereo(buf, int(max(0.0, mid - 1.4) * sample_rate), _riser_whoosh(1.4, sample_rate, rng), gain=0.40, pan=0.0)
@@ -2834,7 +2978,6 @@ def synthesize_ambient_wav(
     elif style == "dark_pulse" or (style == "drone" and rich_pulse):
         _add_chord_prog(dark_chase, bar_dur=2.0, intensity=1.0, arp_rate=0.42, add_drums=True)
     else:
-        # Warm, clean underscore chord bed for narrated voiceovers (zero jarring beats)
         _add_chord_prog(dawn_bloom, bar_dur=3.2, intensity=0.70, arp_rate=0.80, add_drums=False)
 
     # Synced discovery shimmer cue when lab/invention/chip scenes hit a breakthrough moment
@@ -3006,6 +3149,8 @@ def render_story_to_mp4(story: StorySpec, out_mp4: Path) -> Path:
                     "weather": sc.weather,
                     "transition": sc.transition,
                     "is_quote": bool(sc.quote_card),
+                    "has_vertical_split": bool(sc.vertical_split),
+                    "chart_falling": bool((sc.chart or {}).get("falling", False)),
                 }
             )
             t_acc += dur

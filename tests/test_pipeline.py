@@ -480,6 +480,23 @@ def test_synthesize_ambient_wav(tmp_path: Path):
         assert swf.getframerate() == 44100
         assert swf.getnframes() == int(9.5 * 44100)
 
+    # Action-adaptive audio contrast: sleepy bed_phone vs focus study vs running footsteps vs quote card
+    import numpy as np
+
+    act_wav = tmp_path / "action_dynamic.wav"
+    act_cues = [
+        {"start": 0.0, "end": 2.4, "action": "bed_phone", "emotion": "sad", "weather": "none", "is_quote": False},
+        {"start": 2.4, "end": 5.0, "action": "study", "emotion": "focused", "weather": "none", "has_vertical_split": True, "is_quote": False},
+        {"start": 5.0, "end": 7.6, "action": "run", "emotion": "winning", "weather": "coins", "is_quote": False},
+        {"start": 7.6, "end": 9.8, "action": "think", "emotion": "none", "weather": "none", "is_quote": True},
+    ]
+    synthesize_ambient_wav(act_wav, duration_sec=9.8, sample_rate=24000, rich_pulse=True, music_style="heartbreak_comeback", stereo=True, scene_cues=act_cues)
+    with wave.open(str(act_wav), "rb") as awf:
+        samples = np.frombuffer(awf.readframes(awf.getnframes()), dtype=np.int16).astype(np.float32).reshape(-1, 2)
+    sleep_rms = float(np.sqrt(np.mean(samples[12000 : int(2.2 * 24000)] ** 2)))
+    run_rms = float(np.sqrt(np.mean(samples[int(5.1 * 24000) : int(7.4 * 24000)] ** 2)))
+    assert run_rms > sleep_rms * 1.4, f"Expected energetic 'run' RMS ({run_rms:.1f}) > sleepy 'bed_phone' RMS ({sleep_rms:.1f})"
+
 
 def test_story_selection_and_json_roundtrip(tmp_path: Path):
     sample = [
