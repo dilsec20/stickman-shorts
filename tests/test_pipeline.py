@@ -553,6 +553,9 @@ def test_schedule_slots_and_youtube_metadata():
     assert meta_sched["status"]["publishAt"] == slots[0]
     assert meta_sched["status"]["license"] == "youtube"
     assert "#Shorts" in meta_sched["snippet"]["description"]
+    assert "StickMind" in meta_sched["snippet"]["tags"]
+    assert "motivation" in meta_sched["snippet"]["tags"]
+    assert sum(len(t) for t in meta_sched["snippet"]["tags"]) <= 500
     assert meta_sched["snippet"]["defaultLanguage"] == "en"
     assert meta_sched["snippet"]["defaultAudioLanguage"] == "en"
     assert meta_sched["snippet"]["categoryId"] == "1"

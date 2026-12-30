@@ -13,6 +13,20 @@ import requests
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 UPLOAD_INIT_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 CHUNK_SIZE = 8 * 1024 * 1024
+DEFAULT_CHANNEL_TAGS = [
+    "StickMind",
+    "stickman animation",
+    "motivational shorts",
+    "stickman motivational story",
+    "daily motivation",
+    "self improvement",
+    "discipline mindset",
+    "consistency motivation",
+    "focus and discipline",
+    "mindset shift",
+    "personal growth shorts",
+    "motivational animation",
+]
 
 
 @dataclass
@@ -74,6 +88,25 @@ def exchange_refresh_token(creds: YouTubeCredentials) -> str:
     return str(token)
 
 
+def _merge_tags(topic_tags: list[str], max_total_chars: int = 460) -> list[str]:
+    """Combine story-specific tags with StickMind default tags within YouTube's 500-char tag budget."""
+    merged: list[str] = []
+    seen: set[str] = set()
+    total_chars = 0
+    for raw in [*topic_tags, *DEFAULT_CHANNEL_TAGS]:
+        tag = raw.strip()
+        key = tag.lower()
+        if not tag or key in seen:
+            continue
+        cost = len(tag) + (2 if " " in tag else 0) + (1 if merged else 0)
+        if total_chars + cost > max_total_chars:
+            continue
+        merged.append(tag)
+        seen.add(key)
+        total_chars += cost
+    return merged
+
+
 def build_video_metadata(
     title: str,
     description: str,
@@ -82,7 +115,7 @@ def build_video_metadata(
     publish_at_iso: str | None = None,
     category_id: str = "1",
 ) -> dict[str, Any]:
-    """Build YouTube Videos: insert snippet and status body."""
+    """Build YouTube Videos: insert snippet and status body (only title, description, tags needed per Short)."""
     clean_title = title.strip()[:100]
     if "#shorts" not in description.lower():
         description = f"{description.strip()}\n\n#Shorts #Motivation #StickmanAnimation"
@@ -102,7 +135,7 @@ def build_video_metadata(
         "snippet": {
             "title": clean_title,
             "description": description.strip()[:5000],
-            "tags": [t.strip() for t in tags if t.strip()][:20],
+            "tags": _merge_tags(tags),
             "categoryId": category_id,
             "defaultLanguage": "en",
             "defaultAudioLanguage": "en",
