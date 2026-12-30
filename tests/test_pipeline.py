@@ -122,6 +122,25 @@ def test_render_split_screen_and_visual_mode(tmp_path: Path):
     frame_multi = render_scene_frame(build_background_cache("dark_gold"), sc_multi, hook="WHO ESCAPES?", scene_t=2.5, scene_duration=5.0)
     assert frame_multi.size == (WIDTH, HEIGHT)
 
+    # Colorful cartoon_3d rendering across visual comparison modes (vertical_split, split_screen, multi_track)
+    sc_vs_3d = SceneSpec(
+        theme="studio_teal",
+        style="cartoon_3d",
+        duration=4.0,
+        vertical_split={
+            "left_label": "11 PM EXCUSES",
+            "right_label": "5 AM DISCIPLINE",
+            "left_action": "bed_phone",
+            "right_action": "study",
+            "left_prop": "bed",
+            "right_prop": "desk",
+        },
+        subtitle="Same day. Different choice.",
+    )
+    assert render_scene_frame(build_background_cache("studio_teal"), sc_vs_3d, hook="CHOOSE HARD", scene_t=1.5, scene_duration=4.0, story_style="cartoon_3d").size == (WIDTH, HEIGHT)
+    assert render_scene_frame(build_background_cache("sunny_sky"), sc, hook="CHOOSE HARD", scene_t=1.5, scene_duration=4.5, story_style="cartoon_3d").size == (WIDTH, HEIGHT)
+    assert render_scene_frame(build_background_cache("cyber_neon"), sc_multi, hook="WHO ESCAPES?", scene_t=1.5, scene_duration=5.0, story_style="cartoon_3d").size == (WIDTH, HEIGHT)
+
 
 def test_radium_lab_silicon_chip_and_edge_tts_ssl(tmp_path: Path, monkeypatch):
     import asyncio

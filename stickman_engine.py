@@ -1883,6 +1883,7 @@ def _render_split_screen(
     scene_t: float,
     progress: float,
     theme: dict[str, tuple[int, int, int]],
+    cartoon_style: bool = False,
 ) -> tuple[float, float] | None:
     """Render top vs bottom split-screen comparison tracks."""
     split = scene.split_screen or {}
@@ -1905,6 +1906,11 @@ def _render_split_screen(
     top_x = _lerp(220.0, 740.0, progress) if top_action in ("walk", "run", "climb") else 460.0
     top_y = _lerp(top_ground, top_ground - 130.0, progress) if top_action == "climb" else top_ground
     top_is_hero = split.get("top_color", "gray") == "white"
+    top_outfit = (
+        {"sweater": "#64748b", "scarf": "#94a3b8", "shoes": "#334155"}
+        if cartoon_style and not top_is_hero
+        else ({"sweater": theme.get("outfit", theme["accent"]), "scarf": theme.get("scarf", (16, 185, 129))} if cartoon_style else None)
+    )
     _draw_stickman(
         draw,
         top_x,
@@ -1912,18 +1918,21 @@ def _render_split_screen(
         top_action,
         scene_t,
         progress,
-        scale=1.0,
-        color=theme["stick"] if top_is_hero else theme["npc"],
+        scale=1.08 if cartoon_style else 1.0,
+        color=theme["stick"] if (top_is_hero or cartoon_style) else theme["npc"],
         accent=theme["accent"],
         prop_item=str(split.get("top_hand_prop", "briefcase")),
         is_hero=top_is_hero,
+        cartoon_style=cartoon_style,
+        outfit=top_outfit,
     )
     _draw_concept_label(draw, str(split.get("top_label", "SHORTCUT")), WIDTH * 0.5, 220, color=(180, 192, 208))
 
-    # Bottom track character (glowing white hero)
+    # Bottom track character (glowing white / colorful 3D hero)
     bot_action = str(split.get("bottom_action", "climb"))
     bot_x = _lerp(240.0, 700.0, progress) if bot_action in ("walk", "run", "climb") else 500.0
     bot_y = _lerp(bot_ground, bot_ground - 120.0, progress) if bot_action == "climb" else bot_ground
+    bot_outfit = {"sweater": theme.get("outfit", theme["accent"]), "scarf": theme.get("scarf", (16, 185, 129))} if cartoon_style else None
     hx, hy, _, _ = _draw_stickman(
         draw,
         bot_x,
@@ -1931,11 +1940,13 @@ def _render_split_screen(
         bot_action,
         scene_t,
         progress,
-        scale=1.06,
+        scale=1.14 if cartoon_style else 1.06,
         color=theme["stick"],
         accent=theme["accent"],
         prop_item=str(split.get("bottom_prop", "none")),
         is_hero=True,
+        cartoon_style=cartoon_style,
+        outfit=bot_outfit,
     )
     _draw_concept_label(draw, str(split.get("bottom_label", "HARD WORK")), WIDTH * 0.5, mid_y + 70, color=theme["accent"])
 
@@ -1961,6 +1972,7 @@ def _render_multi_track(
     scene_t: float,
     progress: float,
     theme: dict[str, tuple[int, int, int]],
+    cartoon_style: bool = False,
 ) -> None:
     """Render 2-4 stacked comparison lanes (e.g. Ego vs Obsession vs Discipline vs Motivation)."""
     lanes = (scene.multi_track or [])[:4]
@@ -2024,11 +2036,13 @@ def _render_multi_track(
             scene_t + idx * 0.35,
             progress,
             scale=min(0.82, lane_h / 360.0),
-            color=col,
+            color=theme["stick"] if cartoon_style else col,
             accent=(248, 250, 255) if lane.get("highlight") else col,
             is_hero=bool(lane.get("highlight")),
             gender=str(lane.get("gender", "man")),
             emotion=str(lane.get("emotion", "none")),
+            cartoon_style=cartoon_style,
+            outfit={"sweater": col, "scarf": "#f8fafc" if lane.get("highlight") else "#1e293b", "shoes": "#1e293b"} if cartoon_style else None,
         )
 
         quote = str(lane.get("quote", "")).strip()
@@ -2086,11 +2100,11 @@ def render_scene_frame(
     burst: tuple[float, float] | None = None
     cam_target: tuple[float, float] | None = None
     if scene.multi_track:
-        _render_multi_track(draw, scene, hook, scene_t, progress, theme)
+        _render_multi_track(draw, scene, hook, scene_t, progress, theme, cartoon_style=cartoon_style)
     elif scene.vertical_split:
-        _render_vertical_split(draw, scene, scene_t, progress, theme)
+        _render_vertical_split(draw, scene, scene_t, progress, theme, cartoon_style=cartoon_style)
     elif scene.split_screen:
-        burst = _render_split_screen(frame, draw, scene, scene_t, progress, theme)
+        burst = _render_split_screen(frame, draw, scene, scene_t, progress, theme, cartoon_style=cartoon_style)
     else:
         ground_y = 1230.0
         if scene.backdrop != "none":
@@ -2324,15 +2338,21 @@ def _render_vertical_split(
     scene_t: float,
     progress: float,
     theme: dict[str, tuple[int, int, int]],
+    cartoon_style: bool = False,
 ) -> None:
     """Render left vs right vertical split-screen comparison (e.g., 11:01 PM You vs Disciplined You)."""
     vs = scene.vertical_split or {}
     mid_x = WIDTH // 2
     ground_y = 1260.0
 
-    # Left and right floor slabs
-    draw.rectangle([0, int(ground_y), mid_x, HEIGHT], fill=(20, 24, 34))
-    draw.rectangle([mid_x, int(ground_y), WIDTH, HEIGHT], fill=(26, 28, 38))
+    # Left and right wall & floor slabs (rich colorful contrast in cartoon_3d)
+    if cartoon_style:
+        draw.rectangle([0, 0, mid_x, int(ground_y)], fill=(30, 41, 59))
+        draw.rectangle([0, int(ground_y), mid_x, HEIGHT], fill=(22, 30, 46))
+        draw.rectangle([mid_x, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
+    else:
+        draw.rectangle([0, int(ground_y), mid_x, HEIGHT], fill=(20, 24, 34))
+        draw.rectangle([mid_x, int(ground_y), WIDTH, HEIGHT], fill=(26, 28, 38))
     draw.line([(0, int(ground_y)), (mid_x, int(ground_y))], fill=(120, 132, 152), width=4)
     draw.line([(mid_x, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=4)
 
@@ -2371,10 +2391,13 @@ def _render_vertical_split(
         left_action,
         scene_t,
         progress,
-        scale=1.02,
-        color=theme["npc"],
-        accent=theme["npc"],
+        scale=1.10 if cartoon_style else 1.02,
+        color=theme["stick"] if cartoon_style else theme["npc"],
+        accent=(148, 163, 184) if cartoon_style else theme["npc"],
         is_hero=False,
+        emotion="sad" if cartoon_style else "none",
+        cartoon_style=cartoon_style,
+        outfit={"sweater": "#64748b", "scarf": "#475569", "shoes": "#1e293b"} if cartoon_style else None,
     )
 
     # Right scene (desk + lamp or pull-up/summit)
@@ -2398,10 +2421,13 @@ def _render_vertical_split(
         right_action,
         scene_t,
         progress,
-        scale=1.04,
+        scale=1.14 if cartoon_style else 1.04,
         color=theme["stick"],
         accent=theme["accent"],
         is_hero=True,
+        emotion="winning" if cartoon_style else "none",
+        cartoon_style=cartoon_style,
+        outfit={"sweater": theme.get("outfit", theme["accent"]), "scarf": theme.get("scarf", (16, 185, 129))} if cartoon_style else None,
     )
 
     # Crisp center vertical split line
