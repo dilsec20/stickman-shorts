@@ -141,6 +141,9 @@ def build_video_metadata(
             "defaultAudioLanguage": "en",
         },
         "status": status,
+        "paidProductPlacementDetails": {
+            "hasPaidProductPlacement": False,
+        },
     }
 
 
@@ -169,7 +172,7 @@ def upload_short(
 
     init_resp = requests.post(
         UPLOAD_INIT_URL,
-        params={"uploadType": "resumable", "part": "snippet,status"},
+        params={"uploadType": "resumable", "part": "snippet,status,paidProductPlacementDetails"},
         headers={
             "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json; charset=UTF-8",

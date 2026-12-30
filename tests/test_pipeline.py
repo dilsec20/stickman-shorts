@@ -560,6 +560,7 @@ def test_schedule_slots_and_youtube_metadata():
     assert meta_sched["snippet"]["defaultAudioLanguage"] == "en"
     assert meta_sched["snippet"]["categoryId"] == "1"
     assert meta_sched["status"]["selfDeclaredMadeForKids"] is False
+    assert meta_sched["paidProductPlacementDetails"]["hasPaidProductPlacement"] is False
 
 
 def test_analytics_report_assembly(monkeypatch):
