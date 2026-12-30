@@ -80,7 +80,7 @@ def build_video_metadata(
     tags: list[str],
     privacy_status: str = "public",
     publish_at_iso: str | None = None,
-    category_id: str = "22",
+    category_id: str = "1",
 ) -> dict[str, Any]:
     """Build YouTube Videos: insert snippet and status body."""
     clean_title = title.strip()[:100]
@@ -89,6 +89,7 @@ def build_video_metadata(
 
     status: dict[str, Any] = {
         "selfDeclaredMadeForKids": False,
+        "license": "youtube",
     }
     if publish_at_iso:
         # YouTube Data API requires privacyStatus='private' when publishAt is specified.
@@ -104,6 +105,7 @@ def build_video_metadata(
             "tags": [t.strip() for t in tags if t.strip()][:20],
             "categoryId": category_id,
             "defaultLanguage": "en",
+            "defaultAudioLanguage": "en",
         },
         "status": status,
     }

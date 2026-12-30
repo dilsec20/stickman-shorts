@@ -551,7 +551,11 @@ def test_schedule_slots_and_youtube_metadata():
     )
     assert meta_sched["status"]["privacyStatus"] == "private"
     assert meta_sched["status"]["publishAt"] == slots[0]
+    assert meta_sched["status"]["license"] == "youtube"
     assert "#Shorts" in meta_sched["snippet"]["description"]
+    assert meta_sched["snippet"]["defaultLanguage"] == "en"
+    assert meta_sched["snippet"]["defaultAudioLanguage"] == "en"
+    assert meta_sched["snippet"]["categoryId"] == "1"
     assert meta_sched["status"]["selfDeclaredMadeForKids"] is False
 
 
