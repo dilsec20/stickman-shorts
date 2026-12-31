@@ -1291,12 +1291,17 @@ def _draw_environment_prop(
                 continue
             sx0, sx1 = step_xs[si]
             sy_top = _lerp(ground_y, step_tops[si], amt)
+            step_h = ground_y - sy_top
+            if step_h < 8.0:
+                continue
+            rad = max(2, min(8, int(step_h * 0.45)))
             col = step_cols[si]
             sh_col = _shade_color(col, 0.65)
             hi_col = _shade_color(col, 1.25)
-            draw.rounded_rectangle([sx0 + 6, sy_top + 6, sx1 + 6, ground_y], radius=8, fill=sh_col)
-            draw.rounded_rectangle([sx0, sy_top, sx1, ground_y], radius=8, fill=col, outline=(32, 36, 48), width=3)
-            draw.line([(sx0 + 8, sy_top + 6), (sx1 - 8, sy_top + 6)], fill=hi_col, width=4)
+            draw.rounded_rectangle([sx0 + 6, sy_top + 6, sx1 + 6, ground_y + 4], radius=rad, fill=sh_col)
+            draw.rounded_rectangle([sx0, sy_top, sx1, ground_y], radius=rad, fill=col, outline=(32, 36, 48), width=3)
+            if step_h >= 16.0:
+                draw.line([(sx0 + 8, sy_top + 6), (sx1 - 8, sy_top + 6)], fill=hi_col, width=4)
 
 
 def _draw_translucent_lighting(
