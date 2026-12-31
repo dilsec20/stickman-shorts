@@ -717,9 +717,9 @@ def test_facebook_reel_params_and_dotenv(tmp_path: Path, monkeypatch):
 
 
 def test_natural_knee_elbow_kinematics_and_goal_steps_facing():
-    from stickman_engine import _compute_pose
+    from stickman_engine import _compute_pose, _face_eye_layout
 
-    for act in ("walk", "run", "jump_reach", "walk_away_sad"):
+    for act in ("walk", "step_up", "run", "jump_reach", "walk_away_sad"):
         for t in (0.1, 0.55, 1.25, 2.4):
             p_pos = _compute_pose(act, t, progress=0.45, scale=1.0, facing=1)
             assert p_pos["knee_l"] <= 0.0, f"{act} left knee hyperextended at t={t}: {p_pos}"
@@ -730,6 +730,21 @@ def test_natural_knee_elbow_kinematics_and_goal_steps_facing():
             p_neg = _compute_pose(act, t, progress=0.45, scale=1.0, facing=-1)
             assert p_neg["knee_l"] >= 0.0
             assert p_neg["knee_r"] >= 0.0
+
+    # Verify 4-phase walk gait flexes swing knee sharply and rolls ankles heel-to-toe
+    p_swing = _compute_pose("walk", 0.0, progress=0.2, scale=1.0, facing=1)
+    p_strike = _compute_pose("walk", (3.14159265 / 2.0) / 4.5, progress=0.2, scale=1.0, facing=1)
+    assert p_swing["knee_l"] < -35.0
+    assert p_strike["knee_l"] > -15.0
+    assert p_strike["foot_l"] < -5.0  # heel-strike toe up
+
+    # Verify 3/4 side-profile face layout shifts eyes & mouth toward facing direction and foreshortens far eye
+    nl_f, nw_f, fl_f, fw_f, mx_f, _, _ = _face_eye_layout((500.0, 500.0), 40.0, facing=1, head_turn=0.0)
+    assert abs((nl_f + fl_f) * 0.5 - 500.0) < 0.01 and abs(mx_f - 500.0) < 0.01 and nw_f == fw_f == 1.0
+    nl_r, nw_r, fl_r, fw_r, mx_r, _, _ = _face_eye_layout((500.0, 500.0), 40.0, facing=1, head_turn=1.0)
+    assert nl_r > 500.0 and fl_r > nl_r and mx_r > 510.0 and fw_r < nw_r
+    nl_l, _, fl_l, _, mx_l, _, _ = _face_eye_layout((500.0, 500.0), 40.0, facing=-1, head_turn=1.0)
+    assert nl_l < 500.0 and fl_l < nl_l and mx_l < 490.0
 
     bg = build_background_cache("sunny_sky")
     sc = SceneSpec(
@@ -746,3 +761,43 @@ def test_natural_knee_elbow_kinematics_and_goal_steps_facing():
     for t in (1.2, 2.4, 3.6, 4.7, 5.5):
         img = render_scene_frame(bg, sc, "GOAL TOO HIGH?", t, 5.8, story_style="cartoon_3d")
         assert img.size == (WIDTH, HEIGHT)
+
+
+def test_white_hairless_head_and_dynamic_goal_steps_audio(tmp_path: Path):
+    import numpy as np
+
+    # Default cartoon_3d character renders a clean smooth white head (no black hair cap pixels above brow)
+    bg = build_background_cache("sunny_sky")
+    sc = SceneSpec(
+        narration="Walk.",
+        subtitle="Walk.",
+        action="walk",
+        prop="none",
+        theme="sunny_sky",
+        backdrop="sunny_meadow",
+        hero_emotion="focused",
+        camera="wide",
+        style="cartoon_3d",
+    )
+    img = render_scene_frame(bg, sc, "", 0.4, 3.0, story_style="cartoon_3d")
+    # Sample upper head region around (char_x ~ 306, head top) to confirm no dark hair cap dominates
+    arr = np.array(img)
+    head_band = arr[830:920, 250:370]
+    white_px = int(np.sum((head_band[:, :, 0] > 235) & (head_band[:, :, 1] > 235) & (head_band[:, :, 2] > 230)))
+    assert white_px > 400, f"Expected smooth white head pixels in cartoon_3d, found {white_px}"
+
+    # Verify sub-scene adaptive audio builds peak energy at the trophy celebration drop (after progress=0.42)
+    cues = [
+        {"start": 0.0, "end": 5.8, "action": "fall", "emotion": "sad", "prop": "goal_steps"},
+        {"start": 5.8, "end": 12.3, "action": "climb", "emotion": "focused", "prop": "goal_steps"},
+        {"start": 12.3, "end": 18.5, "action": "celebrate", "emotion": "winning", "prop": "goal_steps"},
+        {"start": 18.5, "end": 22.5, "is_quote": True},
+    ]
+    wav_path = tmp_path / "goal_steps_dyn.wav"
+    synthesize_ambient_wav(wav_path, duration_sec=22.5, sample_rate=24000, rich_pulse=True, music_style="sad_piano", stereo=True, scene_cues=cues)
+    with wave.open(str(wav_path), "rb") as wf:
+        pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+    stereo = pcm.reshape(-1, 2)
+    sad_rms = float(np.sqrt(np.mean(stereo[int(3.6 * 24000):int(5.1 * 24000)] ** 2)))
+    drop_rms = float(np.sqrt(np.mean(stereo[int(14.9 * 24000):int(17.5 * 24000)] ** 2)))
+    assert drop_rms > sad_rms * 1.15, f"Expected peak drop energy > sad retreat ({drop_rms:.4f} vs {sad_rms:.4f})"

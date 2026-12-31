@@ -377,34 +377,61 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         "elb_l": -25.0,
         "sh_r": 25.0,
         "elb_r": -25.0,
+        "foot_l": 0.0,
+        "foot_r": 0.0,
         "crouch": 0.0,
     }
 
     if action == "walk":
-        s = math.sin(cycle)
-        pose["bob"] = abs(math.cos(cycle)) * 7.0 * scale
-        pose["torso_lean"] = 8.0 * facing
-        pose["hip_l"] = (2.0 + 26.0 * s) * facing
-        pose["knee_l"] = (-8.0 - max(0.0, -s) * 26.0) * facing
-        pose["hip_r"] = (2.0 - 26.0 * s) * facing
-        pose["knee_r"] = (-8.0 - max(0.0, s) * 26.0) * facing
-        pose["sh_l"] = -24.0 * s * facing
-        pose["elb_l"] = 22.0 * facing
-        pose["sh_r"] = 24.0 * s * facing
-        pose["elb_r"] = 22.0 * facing
+        s_l, c_l = math.sin(cycle), math.cos(cycle)
+        s_r, c_r = -s_l, -c_l
+        pose["bob"] = abs(c_l) * 9.0 * scale
+        pose["torso_lean"] = (7.5 + 2.8 * math.cos(2.0 * cycle)) * facing
+        pose["head_tilt"] = (-2.0 + 3.2 * math.sin(2.0 * cycle - 0.5)) * facing
+        pose["hip_l"] = (3.0 + 28.0 * s_l + 3.0 * math.sin(2.0 * cycle)) * facing
+        pose["knee_l"] = -(5.0 + 6.0 * max(0.0, s_l) + 40.0 * max(0.0, c_l) + 14.0 * max(0.0, -s_l)) * facing
+        pose["hip_r"] = (3.0 + 28.0 * s_r + 3.0 * math.sin(2.0 * (cycle + math.pi))) * facing
+        pose["knee_r"] = -(5.0 + 6.0 * max(0.0, s_r) + 40.0 * max(0.0, c_r) + 14.0 * max(0.0, -s_r)) * facing
+        pose["sh_l"] = (-4.0 - 28.0 * s_l) * facing
+        pose["elb_l"] = (26.0 + 18.0 * max(0.0, -s_l) - 10.0 * max(0.0, s_l)) * facing
+        pose["sh_r"] = (-4.0 - 28.0 * s_r) * facing
+        pose["elb_r"] = (26.0 + 18.0 * max(0.0, -s_r) - 10.0 * max(0.0, s_r)) * facing
+        pose["foot_l"] = -13.0 * s_l + 10.0 * max(0.0, c_l) + 6.0 * max(0.0, -s_l)
+        pose["foot_r"] = -13.0 * s_r + 10.0 * max(0.0, c_r) + 6.0 * max(0.0, -s_r)
+    elif action == "step_up":
+        cs = t_sec * 4.8
+        s_l, c_l = math.sin(cs), math.cos(cs)
+        s_r, c_r = -s_l, -c_l
+        pose["bob"] = abs(c_l) * 10.0 * scale
+        pose["torso_lean"] = (15.5 + 3.0 * math.cos(2.0 * cs)) * facing
+        pose["head_tilt"] = (-5.5 + 3.0 * math.sin(2.0 * cs - 0.4)) * facing
+        pose["hip_l"] = (15.0 + 30.0 * s_l) * facing
+        pose["knee_l"] = -(12.0 + 46.0 * max(0.0, c_l) + 16.0 * max(0.0, -s_l)) * facing
+        pose["hip_r"] = (15.0 + 30.0 * s_r) * facing
+        pose["knee_r"] = -(12.0 + 46.0 * max(0.0, c_r) + 16.0 * max(0.0, -s_r)) * facing
+        pose["sh_l"] = (-2.0 - 32.0 * s_l) * facing
+        pose["elb_l"] = (34.0 + 20.0 * max(0.0, -s_l) - 8.0 * max(0.0, s_l)) * facing
+        pose["sh_r"] = (-2.0 - 32.0 * s_r) * facing
+        pose["elb_r"] = (34.0 + 20.0 * max(0.0, -s_r) - 8.0 * max(0.0, s_r)) * facing
+        pose["foot_l"] = -10.0 * s_l + 12.0 * max(0.0, c_l) + 8.0 * max(0.0, -s_l)
+        pose["foot_r"] = -10.0 * s_r + 12.0 * max(0.0, c_r) + 8.0 * max(0.0, -s_r)
     elif action == "run":
-        c2 = t_sec * 8.0
-        s = math.sin(c2)
-        pose["bob"] = abs(math.cos(c2)) * 14.0 * scale
-        pose["torso_lean"] = 18.0 * facing
-        pose["hip_l"] = (4.0 + 36.0 * s) * facing
-        pose["knee_l"] = (-16.0 - max(0.0, -s) * 44.0) * facing
-        pose["hip_r"] = (4.0 - 36.0 * s) * facing
-        pose["knee_r"] = (-16.0 - max(0.0, s) * 44.0) * facing
-        pose["sh_l"] = -44.0 * s * facing
-        pose["elb_l"] = 68.0 * facing
-        pose["sh_r"] = 44.0 * s * facing
-        pose["elb_r"] = 68.0 * facing
+        c2 = t_sec * 7.8
+        s_l, c_l = math.sin(c2), math.cos(c2)
+        s_r, c_r = -s_l, -c_l
+        pose["bob"] = abs(c_l) * 15.0 * scale
+        pose["torso_lean"] = (19.0 + 3.5 * math.cos(2.0 * c2)) * facing
+        pose["head_tilt"] = (-5.0 + 3.0 * math.sin(2.0 * c2 - 0.5)) * facing
+        pose["hip_l"] = (6.0 + 38.0 * s_l) * facing
+        pose["knee_l"] = -(14.0 + 54.0 * max(0.0, c_l) + 20.0 * max(0.0, -s_l)) * facing
+        pose["hip_r"] = (6.0 + 38.0 * s_r) * facing
+        pose["knee_r"] = -(14.0 + 54.0 * max(0.0, c_r) + 20.0 * max(0.0, -s_r)) * facing
+        pose["sh_l"] = (-44.0 * s_l) * facing
+        pose["elb_l"] = (68.0 + 18.0 * max(0.0, -s_l) - 12.0 * max(0.0, s_l)) * facing
+        pose["sh_r"] = (-44.0 * s_r) * facing
+        pose["elb_r"] = (68.0 + 18.0 * max(0.0, -s_r) - 12.0 * max(0.0, s_r)) * facing
+        pose["foot_l"] = -14.0 * s_l + 14.0 * max(0.0, c_l) + 12.0 * max(0.0, -s_l)
+        pose["foot_r"] = -14.0 * s_r + 14.0 * max(0.0, c_r) + 12.0 * max(0.0, -s_r)
     elif action == "dig":
         swing = math.sin(t_sec * 3.8)
         pose["bob"] = (1.0 - abs(swing)) * 8.0 * scale
@@ -557,6 +584,8 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["elb_r"] = 12.0 * facing
         pose["sh_l"] = -38.0 * facing
         pose["elb_l"] = 30.0 * facing
+        pose["foot_r"] = 14.0
+        pose["foot_l"] = 34.0
     elif action == "fall":
         drop = _ease_in_out(progress)
         wobble = math.sin(t_sec * 5.8) * 6.5
@@ -611,18 +640,22 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_l"] = -18.0 * facing
         pose["elb_l"] = -18.0 * facing
     elif action == "walk_away_sad":
-        s = math.sin(t_sec * 3.0)
-        pose["bob"] = abs(math.cos(t_sec * 3.0)) * 4.0 * scale
-        pose["torso_lean"] = 16.0 * facing
-        pose["head_tilt"] = 28.0 * facing
-        pose["hip_l"] = 18.0 * s * facing
-        pose["knee_l"] = (-8.0 - max(0.0, -s) * 16.0) * facing
-        pose["hip_r"] = -18.0 * s * facing
-        pose["knee_r"] = (-8.0 - max(0.0, s) * 16.0) * facing
-        pose["sh_l"] = -10.0 * facing
-        pose["elb_l"] = 12.0 * facing
-        pose["sh_r"] = 10.0 * facing
-        pose["elb_r"] = 12.0 * facing
+        cw = t_sec * 3.1
+        s_l, c_l = math.sin(cw), math.cos(cw)
+        s_r, c_r = -s_l, -c_l
+        pose["bob"] = abs(c_l) * 4.5 * scale
+        pose["torso_lean"] = (16.0 + 2.2 * math.cos(2.0 * cw)) * facing
+        pose["head_tilt"] = (18.0 + 3.0 * math.sin(2.0 * cw - 0.3)) * facing
+        pose["hip_l"] = (2.0 + 20.0 * s_l) * facing
+        pose["knee_l"] = -(6.0 + 22.0 * max(0.0, c_l) + 10.0 * max(0.0, -s_l)) * facing
+        pose["hip_r"] = (2.0 + 20.0 * s_r) * facing
+        pose["knee_r"] = -(6.0 + 22.0 * max(0.0, c_r) + 10.0 * max(0.0, -s_r)) * facing
+        pose["sh_l"] = (4.0 - 11.0 * s_l) * facing
+        pose["elb_l"] = (14.0 + 6.0 * max(0.0, -s_l)) * facing
+        pose["sh_r"] = (4.0 - 11.0 * s_r) * facing
+        pose["elb_r"] = (14.0 + 6.0 * max(0.0, -s_r)) * facing
+        pose["foot_l"] = -7.0 * s_l + 6.0 * max(0.0, c_l) + 4.0 * max(0.0, -s_l)
+        pose["foot_r"] = -7.0 * s_r + 6.0 * max(0.0, c_r) + 4.0 * max(0.0, -s_r)
 
     return pose
 
@@ -680,6 +713,26 @@ def _draw_capsule_limb(
         draw.ellipse([p2[0] - r_in, p2[1] - r_in, p2[0] + r_in, p2[1] + r_in], fill=fill_color)
 
 
+def _face_eye_layout(
+    head_center: tuple[float, float],
+    head_r: float,
+    facing: int,
+    head_turn: float,
+) -> tuple[float, float, float, float, float, float, float]:
+    """Return (near_x, near_w_scale, far_x, far_w_scale, cx_mouth, mouth_w_scale, eye_y)."""
+    f = 1.0 if facing >= 0 else -1.0
+    t = _clamp(head_turn, 0.0, 1.0)
+    hx, hy = head_center
+    # Smoothly interpolate from symmetric front view (t=0) to 3/4 side profile looking toward `facing` (t=1)
+    near_off = _lerp(-0.29, 0.24, t) * f * head_r
+    far_off = _lerp(0.29, 0.67, t) * f * head_r
+    near_w = _lerp(1.0, 0.96, t)
+    far_w = _lerp(1.0, 0.70, t)
+    mouth_x = hx + f * head_r * _lerp(0.0, 0.49, t)
+    mouth_w = _lerp(1.0, 0.72, t)
+    return (hx + near_off, near_w, hx + far_off, far_w, mouth_x, mouth_w, hy + head_r * 0.02)
+
+
 def _draw_face_expression(
     draw: ImageDraw.ImageDraw,
     head_center: tuple[float, float],
@@ -690,8 +743,10 @@ def _draw_face_expression(
     scale: float,
     head_color: tuple[int, int, int],
     accent: tuple[int, int, int],
+    head_turn: float = 0.0,
+    gaze_dy: float = 0.0,
 ) -> None:
-    """Draw expressive eyes, tilted floating eyebrows, and emotion cues (teardrop, fire glint)."""
+    """Draw expressive 3/4-aware eyes, tilted eyebrows, profile nose, mouth, and emotion cues."""
     if emotion in ("none", "") or head_r < 12:
         return
 
@@ -699,12 +754,10 @@ def _draw_face_expression(
     if norm == "determined":
         norm = "focused"
 
-    # Shift eyes slightly toward facing direction
-    cx = head_center[0] + facing * head_r * 0.22
-    cy = head_center[1] + head_r * 0.04
-    eye_sep = head_r * 0.34
-    lx = cx - eye_sep * 0.85
-    rx = cx + eye_sep * 0.85
+    f = 1 if facing >= 0 else -1
+    t = _clamp(head_turn, 0.0, 1.0)
+    near_x, near_ws, far_x, far_ws, mx, mouth_ws, cy = _face_eye_layout(head_center, head_r, f, t)
+    cy += gaze_dy * head_r
 
     is_light_head = (head_color[0] + head_color[1] + head_color[2]) > 380
     eye_fill = (16, 18, 28) if is_light_head else (240, 246, 255)
@@ -718,10 +771,10 @@ def _draw_face_expression(
     blink_closed = (t_sec % 3.6) > 3.48
 
     # Eye vertical scale and brow geometry per emotion
-    ew = max(2.5, head_r * 0.14)
+    ew_base = max(2.5, head_r * 0.14)
     eh = max(3.5, head_r * 0.21)
     brow_y = cy - head_r * 0.34
-    brow_tilt = 0.0  # positive tilts outer end up (sad), negative tilts inner end down (angry)
+    brow_tilt = 0.0  # positive tilts inner end down (angry/focused), negative tilts outer down (sad)
 
     if norm in ("sad", "heartbroken"):
         eh = head_r * 0.17
@@ -735,21 +788,22 @@ def _draw_face_expression(
         brow_tilt = 3.5 * scale
         brow_y += 3.0 * scale
     elif norm == "shocked":
-        ew = head_r * 0.17
-        eh = head_r * 0.26
+        ew_base = head_r * 0.16
+        eh = head_r * 0.25
         brow_y -= 6.5 * scale
         brow_tilt = -1.5 * scale
     elif norm in ("happy", "winning"):
-        ew = head_r * 0.16
+        ew_base = head_r * 0.15
         eh = head_r * 0.20
         brow_y -= 4.0 * scale
         brow_tilt = -2.0 * scale
 
-    for side, ex in ((-1, lx), (1, rx)):
+    eye_specs = ((-1, near_x, near_ws), (1, far_x, far_ws))
+    for role, ex, ws in eye_specs:
+        ew = max(1.8, ew_base * ws)
         if blink_closed and norm not in ("shocked",):
             draw.line([(ex - ew, cy), (ex + ew, cy)], fill=eye_fill, width=max(2, int(3.5 * scale)))
         elif norm == "happy":
-            # Joyful upward crescent eye
             draw.arc(
                 [ex - ew * 1.1, cy - eh * 0.7, ex + ew * 1.1, cy + eh * 0.9],
                 start=190,
@@ -759,30 +813,30 @@ def _draw_face_expression(
             )
         else:
             draw.ellipse([ex - ew, cy - eh, ex + ew, cy + eh], fill=eye_fill)
-            # Crisp catchlight dot
-            cr = max(1.2, ew * 0.36)
-            draw.ellipse([ex - cr * 0.4, cy - eh * 0.45 - cr, ex + cr * 1.2, cy - eh * 0.45 + cr * 0.6], fill=catchlight)
+            # Crisp catchlight shifted subtly forward toward gaze direction
+            cr = max(1.1, ew * 0.36)
+            gx = f * ew * 0.22 * t
+            draw.ellipse([ex + gx - cr * 0.5, cy - eh * 0.45 - cr, ex + gx + cr * 1.1, cy - eh * 0.45 + cr * 0.6], fill=catchlight)
             if norm == "winning":
-                # Subtle golden determination spark on lower eye
-                draw.ellipse([ex - cr * 0.6, cy + eh * 0.2, ex + cr * 0.6, cy + eh * 0.2 + cr * 1.1], fill=accent)
+                draw.ellipse([ex + gx - cr * 0.5, cy + eh * 0.2, ex + gx + cr * 0.6, cy + eh * 0.2 + cr * 1.1], fill=accent)
 
-        # Floating tilted pill eyebrow
-        bw = head_r * 0.20
-        inner_dy = brow_tilt if side < 0 else -brow_tilt
-        outer_dy = -brow_tilt if side < 0 else brow_tilt
-        p_a = (ex - bw, brow_y + (outer_dy if side < 0 else inner_dy) * 0.5)
-        p_b = (ex + bw, brow_y + (inner_dy if side < 0 else outer_dy) * 0.5)
-        draw.line([p_a, p_b], fill=brow_color, width=max(2, int(4.5 * scale)))
+        # Floating tilted pill eyebrow matching foreshortened eye width
+        bw = head_r * 0.19 * ws
+        side_sign = role * f  # inner vs outer relative to head center
+        outer_dy = -brow_tilt * 0.5
+        inner_dy = brow_tilt * 0.5
+        p_a = (ex - bw, brow_y + (outer_dy if side_sign < 0 else inner_dy))
+        p_b = (ex + bw, brow_y + (inner_dy if side_sign < 0 else outer_dy))
+        draw.line([p_a, p_b], fill=brow_color, width=max(2, int(4.2 * scale)))
 
     if norm in ("sad", "heartbroken"):
         drop_off = (t_sec * 18.0) % (12.0 * scale)
-        tx = rx if facing >= 0 else lx
+        tx = near_x + f * ew_base * 0.4
         ty = cy + eh + 4 * scale + drop_off * 0.45
         tr = max(2.2, 4.0 * scale)
         draw.ellipse([tx - tr, ty - tr, tx + tr, ty + tr * 1.35], fill=(98, 194, 255))
 
     if norm == "heartbroken":
-        # Subtle trembling crimson pain ring behind/around forehead
         pulse = 0.5 + 0.5 * math.sin(t_sec * 8.0)
         rc = (int(220 * pulse + 35), 48, 64)
         draw.arc(
@@ -793,20 +847,27 @@ def _draw_face_expression(
             width=max(2, int(3 * scale)),
         )
 
-    # Expressive cartoon mouth below cheeks
-    mx = cx
-    my = cy + head_r * 0.44
-    mw = head_r * 0.28
+    # Subtle 3/4 nose bridge mark when light cartoon head turns sideways
+    if is_light_head and t > 0.28:
+        nb_x = head_center[0] + f * head_r * _lerp(0.08, 0.54, t)
+        nb_y = head_center[1] + head_r * 0.14 + gaze_dy * head_r * 0.5
+        nose_col = _shade_color(head_color, 0.72)
+        nw = head_r * 0.10
+        draw.arc([nb_x - nw, nb_y - nw * 0.7, nb_x + nw, nb_y + nw * 0.9], start=300 if f > 0 else 110, end=80 if f > 0 else 250, fill=nose_col, width=max(2, int(2.6 * scale)))
+
+    # Expressive cartoon mouth shifted smoothly toward the facing side
+    my = head_center[1] + head_r * 0.40 + gaze_dy * head_r * 0.4
+    mw = head_r * 0.27 * mouth_ws
     mouth_col = (28, 22, 26) if is_light_head else (240, 246, 255)
     lw_m = max(2, int(3.0 * scale))
     if norm in ("happy", "winning"):
-        draw.chord([mx - mw, my - mw * 0.45, mx + mw, my + mw * 0.75], start=10, end=170, fill=(195, 62, 74), outline=mouth_col, width=lw_m)
+        draw.chord([mx - mw, my - mw * 0.45, mx + mw, my + mw * 0.78], start=10, end=170, fill=(195, 62, 74), outline=mouth_col, width=lw_m)
     elif norm == "shocked":
         draw.ellipse([mx - mw * 0.42, my - mw * 0.45, mx + mw * 0.42, my + mw * 0.55], fill=(64, 24, 34), outline=mouth_col, width=lw_m)
     elif norm in ("sad", "heartbroken", "angry"):
         draw.arc([mx - mw * 0.85, my, mx + mw * 0.85, my + mw * 0.9], start=200, end=340, fill=mouth_col, width=lw_m)
     else:
-        draw.arc([mx - mw * 0.75, my - mw * 0.25, mx + mw * 0.75, my + mw * 0.45], start=15, end=165, fill=mouth_col, width=lw_m)
+        draw.arc([mx - mw * 0.78, my - mw * 0.25, mx + mw * 0.78, my + mw * 0.45], start=15, end=165, fill=mouth_col, width=lw_m)
 
 
 def _draw_stickman(
@@ -828,8 +889,9 @@ def _draw_stickman(
     cartoon_style: bool = False,
     outfit: dict[str, Any] | None = None,
     shadow_y: float | None = None,
+    head_turn: float | None = None,
 ) -> tuple[float, float, float, float]:
-    """Draw an articulated character with proportional 3D-toon human silhouette when cartoon_style=True."""
+    """Draw an articulated character with 3/4 side-profile head turning and grounded human gait."""
     limb_w = max(8, int((18 if cartoon_style else 16) * scale))
     arm_w = max(7, int((15 if cartoon_style else 15) * scale))
     torso_w = max(11, int((30 if cartoon_style else 21) * scale))
@@ -840,16 +902,48 @@ def _draw_stickman(
     thigh = 66 * scale
     shin = 62 * scale
 
+    f_dir = 1 if facing >= 0 else -1
+    if head_turn is None:
+        if action in ("celebrate", "stand_tall", "pull_up", "fall"):
+            eff_turn = 0.0
+        elif action == "think":
+            eff_turn = 0.80
+        else:
+            eff_turn = 0.94
+    else:
+        eff_turn = _clamp(head_turn, 0.0, 1.0)
+
+    gaze_dy = 0.0
+    if action in ("jump_reach", "climb", "step_up"):
+        gaze_dy = -0.07
+    elif action in ("walk_away_sad", "kneel", "bow", "study"):
+        gaze_dy = 0.06
+
     pose = _compute_pose(action, t_sec, progress, scale, facing)
     pelvis = (base_x, ground_y - (thigh + shin) * 0.91 - pose["bob"] + pose["crouch"])
+
+    hip_off = (6.0 * facing * scale) if cartoon_style else 0.0
+    sh_off = (9.0 * facing * scale) if cartoon_style else 0.0
+
+    # Ground-contact pass: keep lowest planted shoe flush on `ground_y` for natural weight transfer
+    if action in (
+        "walk", "run", "step_up", "walk_away_sad", "think", "stand_tall",
+        "dig", "carry", "sharpen", "bow", "kneel", "study",
+        "give_umbrella", "breakthrough", "pull_blindfold",
+    ):
+        l_k_tmp = _joint((pelvis[0] - hip_off, pelvis[1]), pose["hip_l"], thigh)
+        l_f_tmp = _joint(l_k_tmp, pose["hip_l"] + pose["knee_l"], shin)
+        r_k_tmp = _joint((pelvis[0] + hip_off, pelvis[1]), pose["hip_r"], thigh)
+        r_f_tmp = _joint(r_k_tmp, pose["hip_r"] + pose["knee_r"], shin)
+        sole_pad = (9.5 if cartoon_style else 0.0) * scale
+        lowest_sole = max(l_f_tmp[1], r_f_tmp[1]) + sole_pad
+        dy_ground = _clamp(ground_y - lowest_sole, -26.0 * scale, 18.0 * scale)
+        pelvis = (pelvis[0], pelvis[1] + dy_ground)
 
     neck = _joint(pelvis, 180.0 - pose["torso_lean"], torso_len)
     head_neck_dist = head_r * (1.28 if cartoon_style else 1.06)
     head_center = _joint(neck, 180.0 - pose["torso_lean"] * 0.55 - pose["head_tilt"], head_neck_dist)
 
-    # Separate left/right hip & shoulder sockets in cartoon_3d for natural human body structure
-    hip_off = (6.0 * facing * scale) if cartoon_style else 0.0
-    sh_off = (9.0 * facing * scale) if cartoon_style else 0.0
     l_hip_pt = (pelvis[0] - hip_off, pelvis[1])
     r_hip_pt = (pelvis[0] + hip_off, pelvis[1])
     l_sh_pt = (neck[0] - sh_off, neck[1] + (8.0 * scale if cartoon_style else 0.0))
@@ -871,7 +965,7 @@ def _draw_stickman(
 
     out_cfg = outfit or {}
     limb_col = _parse_color(out_cfg.get("limb_color"), (45, 62, 102)) if cartoon_style else color
-    head_col = _parse_color(out_cfg.get("head_color"), (255, 224, 196) if cartoon_style else color)
+    head_col = _parse_color(out_cfg.get("head_color"), (252, 249, 244) if cartoon_style else color)
     sweater_col = _parse_color(out_cfg.get("sweater") or out_cfg.get("color"), accent if is_hero else (72, 132, 198))
     scarf_col = _parse_color(out_cfg.get("scarf"), (16, 185, 129) if is_hero else (244, 63, 94))
     shoe_col = _parse_color(out_cfg.get("shoes"), (59, 130, 246) if is_hero else (71, 85, 105))
@@ -976,31 +1070,94 @@ def _draw_stickman(
         _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off, shading_3d=cartoon_style)
 
     if cartoon_style:
-        # Directional 3D sneakers aligned strictly to `facing`
+        # Directional rotated 3D sneakers aligned strictly to `facing` and ankle stride pitch
         shoe_hi = _shade_color(shoe_col, 1.32)
-        for fx, fy in (l_foot, r_foot):
-            x_back = fx - 12 * facing * scale
-            x_toe = fx + 23 * facing * scale
-            sx0, sx1 = min(x_back, x_toe), max(x_back, x_toe)
-            draw.rounded_rectangle([sx0, fy, sx1, fy + 10 * scale], radius=max(3, int(4 * scale)), fill=(244, 247, 252), outline=outline, width=max(2, int(2.5 * scale)))
-            draw.ellipse([sx0, fy - 9 * scale, sx1, fy + 6 * scale], fill=shoe_col, outline=outline, width=max(2, int(2.5 * scale)))
-            draw.ellipse([(sx0 + sx1) * 0.5 - 6 * scale, fy - 7 * scale, (sx0 + sx1) * 0.5 + 8 * scale, fy], fill=shoe_hi)
+        for (fx, fy), foot_deg in ((l_foot, pose["foot_l"]), (r_foot, pose["foot_r"])):
+            fr = math.radians(foot_deg)
+            tx_u, ty_u = f_dir * math.cos(fr), math.sin(fr)
+            nx_u, ny_u = -f_dir * math.sin(fr), math.cos(fr)
+            back_p = (fx - tx_u * 11 * scale, fy - ty_u * 11 * scale)
+            toe_p = (fx + tx_u * 23 * scale, fy + ty_u * 23 * scale)
+            # Rounded white sneaker sole
+            sole_pts = [
+                (back_p[0] + nx_u * 1 * scale, back_p[1] + ny_u * 1 * scale),
+                (toe_p[0] + nx_u * 1 * scale, toe_p[1] + ny_u * 1 * scale),
+                (toe_p[0] + nx_u * 9.5 * scale, toe_p[1] + ny_u * 9.5 * scale),
+                (back_p[0] + nx_u * 9.5 * scale, back_p[1] + ny_u * 9.5 * scale),
+            ]
+            draw.polygon(sole_pts, fill=(244, 247, 252), outline=outline)
+            draw.line(sole_pts + [sole_pts[0]], fill=outline, width=max(2, int(2.4 * scale)))
+            # Colored upper body + toe-cap highlight
+            upper_pts = [
+                (back_p[0] - nx_u * 7.5 * scale, back_p[1] - ny_u * 7.5 * scale),
+                (fx + tx_u * 6 * scale - nx_u * 9.0 * scale, fy + ty_u * 6 * scale - ny_u * 9.0 * scale),
+                (toe_p[0] - nx_u * 3.5 * scale, toe_p[1] - ny_u * 3.5 * scale),
+                (toe_p[0] + nx_u * 2.5 * scale, toe_p[1] + ny_u * 2.5 * scale),
+                (back_p[0] + nx_u * 2.5 * scale, back_p[1] + ny_u * 2.5 * scale),
+            ]
+            draw.polygon(upper_pts, fill=shoe_col, outline=outline)
+            draw.line(upper_pts + [upper_pts[0]], fill=outline, width=max(2, int(2.4 * scale)))
+            hp = (fx + tx_u * 6 * scale - nx_u * 4.5 * scale, fy + ty_u * 6 * scale - ny_u * 4.5 * scale)
+            draw.ellipse([hp[0] - 5 * scale, hp[1] - 3 * scale, hp[0] + 5 * scale, hp[1] + 2.5 * scale], fill=shoe_hi)
 
-    # Head with sculpted 3D skin + hair dome (cartoon_3d) or rim halo (classic)
+    # Head with clean smooth white 3/4 side-profile sphere (no black hair cap unless explicitly requested)
     if cartoon_style:
-        _draw_3d_sphere(draw, head_center[0], head_center[1], head_r, head_col, outline, outline_w=max(2, int(3 * scale)))
-        for sx in (-0.42, 0.42):
-            cx_k = head_center[0] + (facing * head_r * 0.18) + sx * head_r * 0.82
-            cy_k = head_center[1] + head_r * 0.30
-            draw.ellipse([cx_k - 6 * scale, cy_k - 3.5 * scale, cx_k + 6 * scale, cy_k + 3.5 * scale], fill=(248, 162, 148))
-        if gender != "girl" and out_cfg.get("hair", "tuft") != "none":
+        hx_c, hy_c = head_center[0], head_center[1]
+        # Subtle side-profile nose bump projecting gently on the facing edge when turned 3/4
+        if eff_turn > 0.35:
+            nt = (eff_turn - 0.35) / 0.65
+            n_x = hx_c + f_dir * head_r * _lerp(0.76, 0.93, nt)
+            n_y = hy_c + head_r * 0.13 + gaze_dy * head_r * 0.5
+            n_r = head_r * 0.14
+            draw.ellipse([n_x - n_r, n_y - n_r * 0.82, n_x + n_r, n_y + n_r * 0.82], fill=head_col, outline=outline, width=max(2, int(2.5 * scale)))
+
+        _draw_3d_sphere(draw, hx_c, hy_c, head_r, head_col, outline, outline_w=max(2, int(3 * scale)))
+
+        # Blend clean head tone over inner half of profile nose so only the outer contour shows
+        if eff_turn > 0.35:
+            nt = (eff_turn - 0.35) / 0.65
+            n_x = hx_c + f_dir * head_r * _lerp(0.76, 0.93, nt)
+            n_y = hy_c + head_r * 0.13 + gaze_dy * head_r * 0.5
+            n_r = head_r * 0.115
+            draw.ellipse([n_x - n_r - 2 * scale * f_dir, n_y - n_r * 0.8, n_x + n_r * 0.55 - 2 * scale * f_dir, n_y + n_r * 0.8], fill=head_col)
+
+        # Cheek blush: symmetric when facing camera (t=0), single near cheek when turned sideways (t->1)
+        if eff_turn < 0.45:
+            for sx in (-0.42, 0.42):
+                cx_k = hx_c + sx * head_r * 0.86
+                cy_k = hy_c + head_r * 0.30
+                draw.ellipse([cx_k - 6 * scale, cy_k - 3.5 * scale, cx_k + 6 * scale, cy_k + 3.5 * scale], fill=(252, 184, 174))
+        else:
+            cx_k = hx_c + f_dir * head_r * _lerp(0.32, 0.06, eff_turn)
+            cy_k = hy_c + head_r * 0.28
+            draw.ellipse([cx_k - 6.5 * scale, cy_k - 3.6 * scale, cx_k + 6.5 * scale, cy_k + 3.6 * scale], fill=(252, 184, 174))
+
+        # Keep head cleanly hairless by default (smooth white character style); render hair only if explicitly specified
+        hair_opt = str(out_cfg.get("hair", "none")).lower().strip()
+        if gender != "girl" and hair_opt not in ("none", "", "bald"):
             hair_col = _parse_color(out_cfg.get("hair_color"), (52, 38, 64))
-            hx_c, hy_c = head_center[0], head_center[1]
-            draw.chord([hx_c - head_r * 1.04, hy_c - head_r * 1.12, hx_c + head_r * 1.04, hy_c + head_r * 0.55], start=170 if facing >= 0 else 190, end=350 if facing >= 0 else 10, fill=hair_col, outline=outline, width=max(2, int(2.5 * scale)))
-            bx0 = hx_c - facing * head_r * 0.98
-            bx1 = hx_c - facing * head_r * 0.42
-            draw.ellipse([min(bx0, bx1), hy_c - head_r * 0.78, max(bx0, bx1), hy_c + head_r * 0.18], fill=hair_col, outline=outline, width=max(2, int(2 * scale)))
-            draw.ellipse([hx_c - head_r * 0.45, hy_c - head_r * 1.02, hx_c + head_r * 0.45, hy_c - head_r * 0.68], fill=_shade_color(hair_col, 1.28))
+            if f_dir > 0:
+                h_start, h_end = int(_lerp(178, 145, eff_turn)), int(_lerp(362, 338, eff_turn))
+            else:
+                h_start, h_end = int(_lerp(178, 202, eff_turn)), int(_lerp(362, 395, eff_turn))
+            draw.chord([hx_c - head_r * 1.05, hy_c - head_r * 1.11, hx_c + head_r * 1.05, hy_c + head_r * 0.72], start=h_start, end=h_end, fill=hair_col, outline=outline, width=max(2, int(2.5 * scale)))
+            if eff_turn > 0.20:
+                bx0 = hx_c - f_dir * head_r * 1.02
+                bx1 = hx_c - f_dir * head_r * _lerp(0.56, 0.16, eff_turn)
+                draw.ellipse([min(bx0, bx1), hy_c - head_r * 0.88, max(bx0, bx1), hy_c + head_r * _lerp(0.24, 0.56, eff_turn)], fill=hair_col, outline=outline, width=max(2, int(2.2 * scale)))
+            fx0 = hx_c - f_dir * head_r * 0.25
+            fx1 = hx_c + f_dir * head_r * _lerp(0.68, 0.88, eff_turn)
+            draw.ellipse([min(fx0, fx1), hy_c - head_r * 1.06, max(fx0, fx1), hy_c - head_r * 0.54], fill=hair_col, outline=outline, width=max(2, int(2.0 * scale)))
+            hl_x = hx_c - f_dir * head_r * 0.15 * eff_turn
+            draw.ellipse([hl_x - head_r * 0.40, hy_c - head_r * 0.99, hl_x + head_r * 0.40, hy_c - head_r * 0.68], fill=_shade_color(hair_col, 1.28))
+
+        # Subtle matching near-side ear cue ONLY when turned sideways (reinforces 3/4 direction without cluttering front view)
+        if eff_turn >= 0.45:
+            ear_x = hx_c - f_dir * head_r * _lerp(0.74, 0.52, (eff_turn - 0.45) / 0.55)
+            ear_y = hy_c + head_r * 0.14
+            ear_r = head_r * 0.15
+            _draw_3d_sphere(draw, ear_x, ear_y, ear_r, head_col, outline, outline_w=max(2, int(2.2 * scale)))
+            draw.arc([ear_x - ear_r * 0.45, ear_y - ear_r * 0.42, ear_x + ear_r * 0.45, ear_y + ear_r * 0.45], start=100 if f_dir > 0 else 280, end=270 if f_dir > 0 else 90, fill=_shade_color(head_col, 0.72), width=max(2, int(2.0 * scale)))
     else:
         if rim is not None:
             draw.ellipse(
@@ -1053,16 +1210,30 @@ def _draw_stickman(
         )
 
     if not blindfolded:
-        _draw_face_expression(draw, head_center, head_r, facing, emotion, t_sec, scale, head_col, accent)
+        _draw_face_expression(
+            draw,
+            head_center,
+            head_r,
+            facing,
+            emotion,
+            t_sec,
+            scale,
+            head_col,
+            accent,
+            head_turn=eff_turn,
+            gaze_dy=gaze_dy,
+        )
         if cartoon_style and out_cfg.get("glasses"):
             g_col = _parse_color(out_cfg.get("glasses_color"), (239, 68, 68))
-            cx_g = head_center[0] + facing * head_r * 0.22
-            cy_g = head_center[1] + head_r * 0.04
-            sep_g = head_r * 0.34
-            lr = head_r * 0.25
-            for ex_g in (cx_g - sep_g * 0.85, cx_g + sep_g * 0.85):
-                draw.ellipse([ex_g - lr, cy_g - lr, ex_g + lr, cy_g + lr], outline=g_col, width=max(3, int(4 * scale)))
-            draw.line([(cx_g - sep_g * 0.85 + lr, cy_g), (cx_g + sep_g * 0.85 - lr, cy_g)], fill=g_col, width=max(3, int(4 * scale)))
+            nx_g, nw_g, fx_g, fw_g, _, _, cy_g = _face_eye_layout(head_center, head_r, f_dir, eff_turn)
+            cy_g += gaze_dy * head_r
+            lr = head_r * 0.24
+            for ex_g, ws_g in ((nx_g, nw_g), (fx_g, fw_g)):
+                rw = lr * ws_g
+                draw.ellipse([ex_g - rw, cy_g - lr, ex_g + rw, cy_g + lr], outline=g_col, width=max(3, int(4 * scale)))
+            left_x, right_x = (nx_g + lr * nw_g, fx_g - lr * fw_g) if f_dir > 0 else (fx_g + lr * fw_g, nx_g - lr * nw_g)
+            if right_x > left_x:
+                draw.line([(left_x, cy_g), (right_x, cy_g)], fill=g_col, width=max(3, int(4 * scale)))
 
     # Draw front sleeved arm AFTER face/head so front swing arm overlaps jacket cleanly
     if cartoon_style:
@@ -2312,12 +2483,16 @@ def render_scene_frame(
         hero_shadow_y: float | None = None
         hero_action = scene.action
         hero_facing = 1
+        hero_head_turn: float | None = None
+        hero_emotion_eff = scene.hero_emotion
         if scene.prop == "goal_steps":
             if scene.action in ("climb", "walk", "study"):
-                hero_action = "walk"
+                hero_action = "step_up"
+                hero_head_turn = 0.96
                 hero_shadow_y = -1.0  # Keep stairs clean of floating discs over block edges
-                # Smoothly walk & step-hop onto steps 1 -> 4 right as each step rises into place
+                # Smoothly walk & step-up onto steps 1 -> 4 right as each step rises into place
                 if progress < 0.14:
+                    hero_action = "walk"
                     char_x = _lerp(215.0, 235.0, progress / 0.14)
                     hero_ground_y = ground_y
                     hero_shadow_y = ground_y
@@ -2340,45 +2515,63 @@ def render_scene_frame(
             elif scene.action in ("celebrate", "stand_tall", "breakthrough"):
                 hero_shadow_y = -1.0
                 if progress < 0.22:
-                    hero_action = "walk"
+                    hero_action = "step_up"
+                    hero_head_turn = 0.96
                     f = _ease_in_out(progress / 0.22)
                     char_x = _lerp(607.0, 709.0, f)
                     hero_ground_y = _lerp(ground_y - 226.0, ground_y - 283.0, f) - math.sin(f * math.pi) * 14.0
                 elif progress < 0.42:
-                    hero_action = "walk"
+                    hero_action = "step_up"
+                    hero_head_turn = 0.96
                     f = _ease_in_out((progress - 0.22) / 0.20)
                     char_x = _lerp(709.0, 812.0, f)
                     hero_ground_y = _lerp(ground_y - 283.0, ground_y - 340.0, f) - math.sin(f * math.pi) * 16.0
                 else:
                     hero_action = scene.action
+                    hero_head_turn = _lerp(0.96, 0.0, _ease_in_out(_clamp((progress - 0.42) / 0.12, 0.0, 1.0)))
                     char_x = 812.0 + math.sin(scene_t * 2.0) * 8.0
                     hero_ground_y = ground_y - 340.0
             else:
-                # Approach high ledge, leap high reaching for trophy, miss/land low, turn cleanly & walk back
+                # Approach high ledge looking right, leap high reaching for trophy, miss/land low, turn cleanly & walk back looking left
                 hero_shadow_y = ground_y
                 if progress < 0.30:
                     hero_action = "walk"
                     hero_facing = 1
+                    hero_head_turn = 0.96
+                    hero_emotion_eff = "focused"
                     char_x = _lerp(245.0, 595.0, _ease_in_out(progress / 0.30))
                 elif progress < 0.52:
                     jf = (progress - 0.30) / 0.22
                     hero_action = "jump_reach"
                     hero_facing = 1
+                    hero_head_turn = 0.96
+                    hero_emotion_eff = "shocked" if jf > 0.60 else "focused"
                     char_x = 595.0 + math.sin(jf * math.pi) * 75.0
                     hero_ground_y = ground_y - math.sin(jf * math.pi) * 195.0
                 elif progress < 0.68:
                     lf = _ease_in_out((progress - 0.52) / 0.16)
                     hero_action = "kneel"
                     hero_facing = 1
+                    hero_head_turn = _lerp(0.96, 0.20, _clamp((progress - 0.64) / 0.04, 0.0, 1.0))
+                    hero_emotion_eff = "sad"
                     char_x = _lerp(615.0, 585.0, lf)
                     hero_ground_y = ground_y
                 elif progress < 0.90:
                     hero_action = "walk_away_sad"
                     hero_facing = -1
+                    hero_emotion_eff = "sad"
+                    if progress < 0.72:
+                        hero_head_turn = _lerp(0.20, 0.96, (progress - 0.68) / 0.04)
+                    elif progress > 0.87:
+                        hero_head_turn = _lerp(0.96, 0.20, (progress - 0.87) / 0.03)
+                    else:
+                        hero_head_turn = 0.96
                     char_x = _lerp(585.0, 225.0, _ease_in_out((progress - 0.68) / 0.22))
                 else:
                     hero_action = "think"
                     hero_facing = 1
+                    hero_head_turn = _lerp(0.20, 0.90, _clamp((progress - 0.90) / 0.05, 0.0, 1.0))
+                    hero_emotion_eff = "focused"
                     char_x = 225.0
         elif scene.action in ("walk", "run", "walk_away_sad"):
             char_x = _lerp(240.0, 740.0, progress)
@@ -2463,10 +2656,11 @@ def render_scene_frame(
             prop_item=scene.prop,
             is_hero=True,
             gender=scene.hero_gender,
-            emotion=scene.hero_emotion,
+            emotion=hero_emotion_eff,
             cartoon_style=cartoon_style,
             outfit=hero_out,
             shadow_y=hero_shadow_y,
+            head_turn=hero_head_turn,
         )
         cam_target = (head_x, head_y + 24.0)
         if scene.action in ("dig", "sharpen", "breakthrough", "celebrate", "stand_tall"):
@@ -2948,6 +3142,57 @@ def _pickaxe_hit_sfx(sr: int, rng: np.random.Generator) -> np.ndarray:
     return (clink + crunch).astype(np.float32)
 
 
+def _jump_whoosh_sfx(sr: int, dur_sec: float = 0.28) -> np.ndarray:
+    """Bright upward air sweep synced to athletic jump takeoff."""
+    n = max(1, int(dur_sec * sr))
+    t = np.linspace(0.0, dur_sec, n, endpoint=False, dtype=np.float32)
+    freq = 180.0 * np.exp(t * 5.2)
+    ph = np.cumsum(2.0 * np.pi * freq / sr)
+    env = np.sin(np.pi * np.minimum(1.0, t / dur_sec))
+    return (np.sin(ph) * env * 0.34).astype(np.float32)
+
+
+def _landing_thud_sfx(sr: int) -> np.ndarray:
+    """Heavy low ground-impact thud when landing short."""
+    dur = 0.24
+    n = max(1, int(dur * sr))
+    t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
+    f_env = 38.0 + 92.0 * np.exp(-t * 34.0)
+    ph = np.cumsum(2.0 * np.pi * f_env / sr)
+    return (np.tanh(np.sin(ph) * np.exp(-t * 15.0) * 1.6) * 0.62).astype(np.float32)
+
+
+def _block_pop_sfx(sr: int, pitch_shift: float = 1.0) -> np.ndarray:
+    """Crisp tactile upward pop when a new goal step block rises into place."""
+    dur = 0.14
+    n = max(1, int(dur * sr))
+    t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
+    f_env = (260.0 + 380.0 * (1.0 - np.exp(-t * 42.0))) * pitch_shift
+    ph = np.cumsum(2.0 * np.pi * f_env / sr)
+    return (np.sin(ph) * np.exp(-t * 28.0) * (1.0 - np.exp(-t * 400.0)) * 0.44).astype(np.float32)
+
+
+def _idea_ping_sfx(sr: int) -> np.ndarray:
+    """Warm sparkling lightbulb discovery ping (two ascending harmonics)."""
+    dur = 0.48
+    n = max(1, int(dur * sr))
+    t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
+    n1 = np.sin(2.0 * np.pi * 1318.5 * t) * np.exp(-t * 9.5) * 0.34
+    t2 = np.maximum(0.0, t - 0.085)
+    n2 = np.where(t >= 0.085, np.sin(2.0 * np.pi * 1975.5 * t2) * np.exp(-t2 * 7.5) * 0.36, 0.0)
+    return ((n1 + n2) * (1.0 - np.exp(-t * 500.0))).astype(np.float32)
+
+
+def _warm_sub_bass(freq: float, dur_sec: float, sr: int) -> np.ndarray:
+    """Rounded atmospheric slowed sub-bass swell adding cinema weight underneath chords."""
+    n = max(1, int(dur_sec * sr))
+    t = np.linspace(0.0, dur_sec, n, endpoint=False, dtype=np.float32)
+    att = np.minimum(1.0, t / 0.14)
+    rel = np.minimum(1.0, np.maximum(0.0, dur_sec - t) / 0.22)
+    wave_s = 0.80 * np.sin(2.0 * np.pi * freq * t) + 0.20 * np.sin(2.0 * np.pi * freq * 2.0 * t)
+    return (np.tanh(wave_s * 1.25) * att * rel * 0.42).astype(np.float32)
+
+
 def _stereo_hall_reverb(stereo: np.ndarray, sr: int, wet: float = 0.34) -> np.ndarray:
     """Multi-tap warm stereo cathedral/hall reverb using pure NumPy vector delays."""
     n = stereo.shape[1]
@@ -3004,10 +3249,13 @@ def synthesize_ambient_wav(
             e_i = min(n_samples, s_i + pad.shape[1])
             buf[:, s_i:e_i] += pad[:, : e_i - s_i] * (0.52 * intensity)
 
-            # Deep bass piano / cello root on bar downbeat
+            # Deep bass piano / cello root + rounded slowed sub-bass swell on bar downbeat
             for bf in bass_freqs:
                 root_note = _felt_piano_note(bf, min(3.4, dur + 0.8), sample_rate, velocity=0.90 * intensity)
                 _mix_stereo(buf, s_i, root_note, gain=0.45, pan=-0.12)
+                if intensity >= 0.72:
+                    sub_b = _warm_sub_bass(bf * (0.5 if bf >= 95.0 else 1.0), dur + 0.18, sample_rate)
+                    _mix_stereo(buf, s_i, sub_b, gain=0.34 * min(1.15, intensity), pan=0.0)
 
             # Expressive human-timed upper piano motif / arpeggio
             nt = cur
@@ -3078,9 +3326,9 @@ def synthesize_ambient_wav(
         ([103.83], [207.65, 261.63, 311.13], [311.13, 261.63]),  # Abmaj7 calm
     ]
 
-    if len(cues) >= 2 and style != "sad_piano":
-        # Movie-grade per-scene adaptive scoring + synced action foley across every scene cut
-        sfx_gain = 1.0 if rich_pulse else 0.68
+    if len(cues) >= 2:
+        # Movie-grade per-scene AND per-action beat scoring (never freezes one flat loop across emotional turns)
+        sfx_gain = 1.0 if rich_pulse else 0.78
         tick_idx = 0
         for sc_idx, sc_c in enumerate(cues):
             s0 = float(sc_c.get("start", 0.0))
@@ -3096,20 +3344,78 @@ def synthesize_ambient_wav(
             has_vs = bool(sc_c.get("has_vertical_split"))
             chart_fall = bool(sc_c.get("chart_falling"))
 
-            # Crisp cut transition sound between non-ending scenes
+            # Crisp cut transition sound between non-ending scenes (swells harder into breakthroughs/wins)
             if sc_idx > 0 and not is_q:
-                if sc_c.get("transition") == "blink":
+                prev_act = str(cues[sc_idx - 1].get("action", "")).lower()
+                is_big_turn = act in ("breakthrough", "celebrate", "stand_tall") and prev_act in ("fall", "kneel", "bow", "walk_away_sad")
+                if is_big_turn:
+                    _mix_stereo(buf, max(0, int((s0 - 0.42) * sample_rate)), _riser_whoosh(0.45, sample_rate, rng), gain=0.52 * sfx_gain, pan=0.0)
+                    _mix_stereo(buf, int(s0 * sample_rate), _cinematic_boom(sample_rate, 1.1), gain=0.48 * sfx_gain, pan=0.0)
+                elif sc_c.get("transition") == "blink":
                     _mix_stereo(buf, max(0, int((s0 - 0.14) * sample_rate)), _riser_whoosh(0.18, sample_rate, rng), gain=0.42 * sfx_gain, pan=0.0)
                     _mix_stereo(buf, int(s0 * sample_rate), _sub_kick(sample_rate, 0.25, 130.0, 38.0, 1.5), gain=0.46 * sfx_gain, pan=0.0)
                 else:
-                    _mix_stereo(buf, max(0, int((s0 - 0.10) * sample_rate)), _riser_whoosh(0.16, sample_rate, rng), gain=0.30 * sfx_gain, pan=0.0)
+                    _mix_stereo(buf, max(0, int((s0 - 0.12) * sample_rate)), _riser_whoosh(0.18, sample_rate, rng), gain=0.34 * sfx_gain, pan=0.0)
 
             if is_q:
                 oi = int(s0 * sample_rate)
                 _mix_stereo(buf, oi, _cinematic_boom(sample_rate, 1.4), gain=0.34, pan=0.0)
+                _mix_stereo(buf, oi, _warm_sub_bass(110.0, min(sdur, 3.2), sample_rate), gain=0.32, pan=0.0)
                 _mix_stereo(buf, oi, _felt_piano_note(220.0, sdur, sample_rate, 0.95), gain=0.52, pan=-0.1)
                 _mix_stereo(buf, oi, _felt_piano_note(440.0, sdur, sample_rate, 0.90), gain=0.48, pan=0.1)
                 _mix_stereo(buf, oi + int(0.18 * sample_rate), _felt_piano_note(659.25, sdur, sample_rate, 0.78), gain=0.40, pan=0.22)
+                continue
+
+            if prop_s == "goal_steps":
+                if act in ("climb", "walk", "study"):
+                    # Rising motivational momentum: gentle build on Steps 1-2, driving rhythm on Steps 3-4
+                    mid_s = s0 + sdur * 0.44
+                    _add_chord_prog(dawn_bloom, bar_dur=2.1, start_s=s0, end_s=mid_s, intensity=0.80 * sfx_gain, arp_rate=0.50, add_drums=False)
+                    _mix_stereo(buf, max(0, int((mid_s - 0.25) * sample_rate)), _riser_whoosh(0.28, sample_rate, rng), gain=0.38 * sfx_gain, pan=0.0)
+                    _add_chord_prog(heroic_rise, bar_dur=1.9, start_s=mid_s, end_s=s1, intensity=0.98 * sfx_gain, arp_rate=0.40, add_drums=True)
+                    for step_idx_g, (step_frac, note_f) in enumerate(zip((0.02, 0.20, 0.40, 0.60), (523.25, 587.33, 659.25, 783.99))):
+                        t_st = s0 + sdur * step_frac
+                        if t_st < s1 - 0.12:
+                            _mix_stereo(buf, int(t_st * sample_rate), _block_pop_sfx(sample_rate, 0.92 + step_idx_g * 0.10), gain=0.58 * sfx_gain, pan=-0.12 + step_idx_g * 0.08)
+                            _mix_stereo(buf, int(t_st * sample_rate), _felt_piano_note(note_f, 1.3, sample_rate, 0.88), gain=0.48 * sfx_gain, pan=0.12)
+                        t_foot = s0 + sdur * min(0.95, step_frac + 0.16)
+                        if t_foot < s1 - 0.08:
+                            _mix_stereo(buf, int(t_foot * sample_rate), _footstep_sfx(sample_rate, 0.95 + step_idx_g * 0.06), gain=0.46 * sfx_gain, pan=-0.20 if step_idx_g % 2 == 0 else 0.20)
+                elif act in ("celebrate", "stand_tall", "breakthrough"):
+                    # Hold back peak drop until sneaker lands on the top ledge at progress=0.42!
+                    drop_t = s0 + sdur * 0.42
+                    _add_chord_prog(dawn_bloom, bar_dur=1.8, start_s=s0, end_s=drop_t, intensity=0.86 * sfx_gain, arp_rate=0.38, add_drums=False)
+                    _mix_stereo(buf, int((s0 + sdur * 0.02) * sample_rate), _block_pop_sfx(sample_rate, 1.35), gain=0.60 * sfx_gain, pan=0.22)
+                    _mix_stereo(buf, max(0, int((drop_t - 0.48) * sample_rate)), _riser_whoosh(0.50, sample_rate, rng), gain=0.56 * sfx_gain, pan=0.0)
+                    _mix_stereo(buf, int(drop_t * sample_rate), _cinematic_boom(sample_rate, 1.35), gain=0.68 * sfx_gain, pan=0.0)
+                    _mix_stereo(buf, int(drop_t * sample_rate), _confetti_pop_sfx(sample_rate, rng), gain=0.62 * sfx_gain, pan=0.0)
+                    _add_chord_prog(heroic_rise, bar_dur=1.85, start_s=drop_t, end_s=s1, intensity=1.24 * sfx_gain, arp_rate=0.34, add_drums=True)
+                    for s_idx, (sfreq, span) in enumerate(zip((1046.50, 1318.51, 1567.98, 2093.00), (-0.32, -0.10, 0.12, 0.34))):
+                        st_idx = int(drop_t * sample_rate) + int(s_idx * 0.09 * sample_rate)
+                        _mix_stereo(buf, st_idx, _felt_piano_note(sfreq, 1.8, sample_rate, 0.80), gain=0.34 * sfx_gain, pan=span)
+                else:
+                    # Sub-scene beat transitions: curious walk -> leap whoosh -> heavy miss drop -> sad retreat -> lightbulb idea
+                    t_jump = s0 + sdur * 0.30
+                    t_land = s0 + sdur * 0.52
+                    t_sad = s0 + sdur * 0.68
+                    t_idea = s0 + sdur * 0.90
+                    _add_chord_prog(dawn_bloom, bar_dur=1.9, start_s=s0, end_s=t_land, intensity=0.80 * sfx_gain, arp_rate=0.45, add_drums=False)
+                    ft = s0 + 0.10
+                    fs_i = 0
+                    while ft < t_jump - 0.08:
+                        _mix_stereo(buf, int(ft * sample_rate), _footstep_sfx(sample_rate, 0.96 + (fs_i % 2) * 0.06), gain=0.48 * sfx_gain, pan=-0.24 if fs_i % 2 == 0 else 0.24)
+                        ft += 0.36
+                        fs_i += 1
+                    _mix_stereo(buf, int(t_jump * sample_rate), _jump_whoosh_sfx(sample_rate, 0.32), gain=0.58 * sfx_gain, pan=0.10)
+                    _mix_stereo(buf, int((t_land - 0.08) * sample_rate), _landing_thud_sfx(sample_rate), gain=0.68 * sfx_gain, pan=0.08)
+                    _mix_stereo(buf, int(t_land * sample_rate), _fall_whistle_sfx(sample_rate, 0.34), gain=0.38 * sfx_gain, pan=-0.12)
+                    _add_chord_prog(minor_ache, bar_dur=2.4, start_s=t_land, end_s=t_idea, intensity=0.72, arp_rate=0.72, add_drums=False)
+                    ft = t_sad + 0.12
+                    while ft < t_idea - 0.10:
+                        _mix_stereo(buf, int(ft * sample_rate), _footstep_sfx(sample_rate, 0.84), gain=0.34 * sfx_gain, pan=-0.22)
+                        ft += 0.50
+                    _mix_stereo(buf, int(t_idea * sample_rate), _idea_ping_sfx(sample_rate), gain=0.64 * sfx_gain, pan=0.0)
+                    _mix_stereo(buf, int(t_idea * sample_rate), _felt_piano_note(523.25, 1.0, sample_rate, 0.78), gain=0.44 * sfx_gain, pan=0.0)
                 continue
 
             if act in ("bed_phone", "sleep", "rest") and not has_vs:
@@ -3126,9 +3432,14 @@ def synthesize_ambient_wav(
                 while hb < s1 - 0.25:
                     _mix_stereo(buf, int(hb * sample_rate), _sub_kick(sample_rate, 0.28, 78.0, 34.0, 1.4), gain=0.38 * sfx_gain, pan=0.0)
                     hb += 1.00
-            elif act in ("bow", "kneel", "walk_away_sad") or emo in ("sad", "heartbroken"):
-                # Sparse intimate minor piano & warm cello ache (0 workout drums)
-                _add_chord_prog(minor_ache, bar_dur=2.6, start_s=s0, end_s=s1, intensity=0.78, arp_rate=0.75, add_drums=False)
+            elif act in ("bow", "kneel", "walk_away_sad") or emo in ("sad", "heartbroken") or style == "sad_piano" and act not in ("breakthrough", "celebrate", "stand_tall", "run"):
+                # Sparse intimate slowed minor piano & warm cello ache (0 workout drums)
+                _add_chord_prog(minor_ache, bar_dur=2.6, start_s=s0, end_s=s1, intensity=0.80, arp_rate=0.72, add_drums=False)
+                if act == "walk_away_sad":
+                    ft = s0 + 0.16
+                    while ft < s1 - 0.12:
+                        _mix_stereo(buf, int(ft * sample_rate), _footstep_sfx(sample_rate, 0.84), gain=0.30 * sfx_gain, pan=-0.20)
+                        ft += 0.54
                 if emo == "heartbroken":
                     hb = s0 + 0.15
                     while hb < s1 - 0.3:
@@ -3145,17 +3456,17 @@ def synthesize_ambient_wav(
                     _mix_stereo(buf, int(ft * sample_rate), _footstep_sfx(sample_rate, pitch_shift=pitch_f), gain=0.60 * sfx_gain, pan=pan_f)
                     ft += 0.38
                     step_side += 1
+            elif act == "walk":
+                _add_chord_prog(dawn_bloom, bar_dur=2.3, start_s=s0, end_s=s1, intensity=0.84, arp_rate=0.52, add_drums=False)
+                ft = s0 + 0.14
+                step_side = 0
+                while ft < s1 - 0.10:
+                    _mix_stereo(buf, int(ft * sample_rate), _footstep_sfx(sample_rate, 0.92 + (step_side % 2) * 0.06), gain=0.42 * sfx_gain, pan=-0.22 if step_side % 2 == 0 else 0.22)
+                    ft += 0.44
+                    step_side += 1
             elif act in ("pull_up", "climb") or prop_s == "gym_bar":
-                # Steady build / workout climb + rising step-lock chimes for goal_steps
-                if prop_s == "goal_steps":
-                    _add_chord_prog(dawn_bloom, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.92 * sfx_gain, arp_rate=0.52, add_drums=False)
-                    for step_frac, note_f in zip((0.02, 0.22, 0.42, 0.62), (523.25, 587.33, 659.25, 783.99)):
-                        t_st = s0 + sdur * step_frac
-                        if t_st < s1 - 0.1:
-                            _mix_stereo(buf, int(t_st * sample_rate), _felt_piano_note(note_f, 1.4, sample_rate, 0.85), gain=0.45 * sfx_gain, pan=0.15)
-                else:
-                    _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _cinematic_boom(sample_rate, 1.3), gain=0.48 * sfx_gain, pan=0.0)
-                    _add_chord_prog(gym_drive, bar_dur=2.0, start_s=s0, end_s=s1, intensity=1.08 * sfx_gain, arp_rate=0.40, add_drums=True)
+                _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _cinematic_boom(sample_rate, 1.3), gain=0.48 * sfx_gain, pan=0.0)
+                _add_chord_prog(gym_drive, bar_dur=2.0, start_s=s0, end_s=s1, intensity=1.08 * sfx_gain, arp_rate=0.40, add_drums=True)
             elif act in ("dig", "carry") or prop_s in ("rock_wall", "boulder"):
                 # Steady earthy effort pulse + rhythmic pickaxe / rock hits
                 _add_chord_prog(dark_chase, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.96 * sfx_gain, arp_rate=0.48, add_drums=(act == "dig"))
@@ -3279,8 +3590,7 @@ def synthesize_ambient_wav(
         buf[1] += rain_r * rain_mask * 0.075
 
     # Frame-1 opening sound cue so Shorts hook with instant audio impact (no slow silent fade-in)
-    if style != "heartbreak_comeback":
-        _mix_stereo(buf, int(0.03 * sample_rate), _sub_kick(sample_rate, 0.30, 125.0, 42.0, 1.5), gain=0.45, pan=0.0)
+    _mix_stereo(buf, int(0.03 * sample_rate), _sub_kick(sample_rate, 0.30, 125.0, 42.0, 1.5), gain=0.38 if style == "heartbreak_comeback" else 0.45, pan=0.0)
 
     # Lush hall reverb + gentle analog warmth saturation + clean normalization
     buf = _stereo_hall_reverb(buf, sample_rate, wet=0.35 if style != "drone" else 0.25)
