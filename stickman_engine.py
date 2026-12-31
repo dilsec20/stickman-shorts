@@ -491,78 +491,88 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["elb_l"] = -26.0 * facing
         pose["sh_r"] = 30.0 * facing
         pose["elb_r"] = -32.0 * facing
-    elif action == "study":
-        pose["bob"] = math.sin(t_sec * 2.2) * 2.0 * scale
+    if action == "study":
+        wave = math.sin(t_sec * 2.8)
+        pose["bob"] = math.sin(t_sec * 1.8) * 3.0 * scale
         pose["crouch"] = 6.0 * scale
-        pose["torso_lean"] = 14.0 * facing
-        pose["head_tilt"] = 12.0 * facing
-        pose["hip_l"] = 14.0 * facing
+        pose["torso_lean"] = (14.0 + math.sin(t_sec * 1.5) * 3.0) * facing
+        pose["head_tilt"] = (12.0 + math.sin(t_sec * 1.9) * 5.0) * facing
+        pose["hip_l"] = (14.0 + math.sin(t_sec * 1.4) * 3.0) * facing
         pose["knee_l"] = -10.0 * facing
-        pose["hip_r"] = -12.0 * facing
+        pose["hip_r"] = (-12.0 - math.sin(t_sec * 1.4) * 3.0) * facing
         pose["knee_r"] = -6.0 * facing
-        pose["sh_l"] = 44.0 * facing
+        pose["sh_l"] = (42.0 + math.sin(t_sec * 1.6) * 8.0) * facing
         pose["elb_l"] = 34.0 * facing
-        pose["sh_r"] = (50.0 + math.sin(t_sec * 2.8) * 6.0) * facing
-        pose["elb_r"] = 42.0 * facing
+        pose["sh_r"] = (50.0 + wave * 14.0) * facing
+        pose["elb_r"] = (42.0 + math.cos(t_sec * 2.8) * 12.0) * facing
     elif action == "pull_blindfold":
         pull = _ease_in_out(min(1.0, progress * 1.45))
-        pose["torso_lean"] = (6.0 - 8.0 * pull) * facing
-        pose["head_tilt"] = (-10.0 * pull) * facing
-        pose["sh_r"] = (85.0 + 55.0 * pull) * facing
+        sway = math.sin(t_sec * 2.0) * 4.0
+        pose["bob"] = abs(math.sin(t_sec * 2.0)) * 3.5 * scale
+        pose["torso_lean"] = (6.0 - 8.0 * pull + sway * 0.4) * facing
+        pose["head_tilt"] = (-10.0 * pull + sway * 0.6) * facing
+        pose["sh_r"] = (85.0 + 55.0 * pull + sway * 1.5) * facing
         pose["elb_r"] = (95.0 - 45.0 * pull) * facing
-        pose["sh_l"] = -20.0 * facing
+        pose["sh_l"] = (-20.0 + sway) * facing
         pose["elb_l"] = -20.0 * facing
     elif action == "breakthrough":
-        punch = min(1.0, progress * 1.4)
-        pose["torso_lean"] = (26.0 * punch) * facing
+        punch = _ease_in_out(min(1.0, progress * 1.25))
+        pulse = math.sin(t_sec * 3.2) * 6.0
+        pose["bob"] = abs(math.sin(t_sec * 2.6)) * 6.0 * scale
+        pose["torso_lean"] = (24.0 * punch + pulse * 0.3) * facing
         pose["hip_l"] = 34.0 * facing
         pose["knee_l"] = -28.0 * facing
         pose["hip_r"] = -28.0 * facing
         pose["knee_r"] = -6.0 * facing
-        pose["sh_r"] = (98.0 * punch) * facing
-        pose["elb_r"] = 10.0 * facing
-        pose["sh_l"] = -36.0 * facing
+        pose["sh_r"] = (96.0 * punch + pulse * 1.4) * facing
+        pose["elb_r"] = (10.0 + pulse) * facing
+        pose["sh_l"] = (-36.0 - pulse) * facing
         pose["elb_l"] = -24.0 * facing
     elif action in ("celebrate", "stand_tall"):
-        lift = 148.0 if action == "celebrate" else 22.0
-        pose["bob"] = abs(math.sin(t_sec * 2.6)) * (10.0 if action == "celebrate" else 2.5) * scale
-        pose["torso_lean"] = -4.0 * facing
-        pose["head_tilt"] = -8.0 * facing
-        pose["hip_l"] = 15.0 * facing
-        pose["knee_l"] = -6.0 * facing
-        pose["hip_r"] = -15.0 * facing
-        pose["knee_r"] = -6.0 * facing
-        pose["sh_l"] = lift + math.sin(t_sec * 3.2) * (8.0 if action == "celebrate" else 2.0)
-        pose["elb_l"] = 18.0
-        pose["sh_r"] = -lift - math.sin(t_sec * 3.2) * (8.0 if action == "celebrate" else 2.0)
-        pose["elb_r"] = -18.0
+        hop = abs(math.sin(t_sec * 3.2))
+        sway = math.sin(t_sec * 2.4)
+        lift = 144.0 if action == "celebrate" else 26.0
+        pose["bob"] = (hop * 22.0 if action == "celebrate" else (0.5 + 0.5 * sway) * 5.0) * scale
+        pose["torso_lean"] = (-4.0 + sway * 5.5) * facing
+        pose["head_tilt"] = (-8.0 + sway * 4.5) * facing
+        pose["hip_l"] = (16.0 + (hop * 14.0 if action == "celebrate" else sway * 3.0)) * facing
+        pose["knee_l"] = (-8.0 - (hop * 24.0 if action == "celebrate" else 0.0)) * facing
+        pose["hip_r"] = (-16.0 - (hop * 10.0 if action == "celebrate" else sway * 3.0)) * facing
+        pose["knee_r"] = (-8.0 - (hop * 20.0 if action == "celebrate" else 0.0)) * facing
+        pose["sh_l"] = lift + math.sin(t_sec * 3.4) * (20.0 if action == "celebrate" else 8.0)
+        pose["elb_l"] = 18.0 + math.cos(t_sec * 3.4) * (10.0 if action == "celebrate" else 4.0)
+        pose["sh_r"] = -lift - math.sin(t_sec * 3.4 + 0.6) * (20.0 if action == "celebrate" else 8.0)
+        pose["elb_r"] = -18.0 - math.cos(t_sec * 3.4) * (10.0 if action == "celebrate" else 4.0)
     elif action == "fall":
         drop = _ease_in_out(progress)
-        wobble = math.sin(t_sec * 5.8) * 6.0
-        pose["bob"] = abs(math.sin(t_sec * 5.0)) * 5.0 * scale
-        pose["crouch"] = (8.0 + 10.0 * drop) * scale
-        pose["torso_lean"] = (-4.0 + wobble * 0.5) * facing
-        pose["head_tilt"] = -6.0 * facing
-        pose["hip_l"] = 20.0 * facing
-        pose["knee_l"] = -18.0 * facing
-        pose["hip_r"] = -16.0 * facing
-        pose["knee_r"] = -10.0 * facing
-        pose["sh_l"] = (128.0 + wobble * 2.5) * facing
-        pose["elb_l"] = 22.0 * facing
-        pose["sh_r"] = -(118.0 + wobble * 2.5) * facing
-        pose["elb_r"] = -22.0 * facing
+        wobble = math.sin(t_sec * 5.8) * 6.5
+        pose["bob"] = abs(math.sin(t_sec * 4.6)) * 8.0 * scale
+        pose["crouch"] = (8.0 + 14.0 * drop) * scale
+        pose["torso_lean"] = (-4.0 + wobble * 0.7) * facing
+        pose["head_tilt"] = (-6.0 + math.sin(t_sec * 5.0) * 7.0) * facing
+        pose["hip_l"] = (20.0 + math.sin(t_sec * 4.4) * 10.0) * facing
+        pose["knee_l"] = (-18.0 - 16.0 * drop) * facing
+        pose["hip_r"] = (-16.0 - math.sin(t_sec * 4.4) * 8.0) * facing
+        pose["knee_r"] = (-10.0 - 12.0 * drop) * facing
+        pose["sh_l"] = (126.0 + wobble * 3.8) * facing
+        pose["elb_l"] = (22.0 + math.sin(t_sec * 5.0) * 14.0) * facing
+        pose["sh_r"] = -(116.0 + wobble * 3.8) * facing
+        pose["elb_r"] = (-22.0 - math.sin(t_sec * 5.0) * 14.0) * facing
     elif action == "bed_phone":
+        scroll = math.sin(t_sec * 3.0)
+        breath = math.sin(t_sec * 1.8)
+        pose["bob"] = breath * 3.0 * scale
         pose["crouch"] = 54.0 * scale
-        pose["torso_lean"] = -58.0 * facing
-        pose["head_tilt"] = 22.0 * facing
-        pose["hip_l"] = 84.0 * facing
-        pose["knee_l"] = -18.0 * facing
+        pose["torso_lean"] = (-58.0 + breath * 2.5) * facing
+        pose["head_tilt"] = (22.0 + math.sin(t_sec * 1.4) * 5.0) * facing
+        pose["hip_l"] = (84.0 + math.sin(t_sec * 1.2) * 4.0) * facing
+        pose["knee_l"] = (-18.0 + math.sin(t_sec * 1.2) * 8.0) * facing
         pose["hip_r"] = 76.0 * facing
-        pose["knee_r"] = -26.0 * facing
-        pose["sh_l"] = 82.0 * facing
-        pose["elb_l"] = 48.0 * facing
-        pose["sh_r"] = 90.0 * facing
-        pose["elb_r"] = 42.0 * facing
+        pose["knee_r"] = (-26.0 + math.cos(t_sec * 1.2) * 6.0) * facing
+        pose["sh_l"] = (82.0 + breath * 4.0) * facing
+        pose["elb_l"] = (48.0 + breath * 5.0) * facing
+        pose["sh_r"] = (88.0 + scroll * 8.0) * facing
+        pose["elb_r"] = (42.0 + scroll * 14.0) * facing
     elif action == "pull_up":
         pull = 0.5 + 0.5 * math.sin(t_sec * 2.8)
         pose["bob"] = (110.0 + 52.0 * pull) * scale
@@ -1567,23 +1577,26 @@ def _draw_cartoon_backdrop(
         draw.rounded_rectangle([wx0 - 12, wy0 - 12, wx1 + 12, wy1 + 12], radius=14, fill=(138, 76, 36), outline=(42, 24, 14), width=5)
         draw.rectangle([wx0, wy0, wx1, wy1], fill=sky_col)
         if not is_storm:
-            draw.ellipse([590, 235, 675, 320], fill=(255, 244, 168))
+            sun_drift = math.sin(t_sec * 0.9) * 8.0
+            draw.ellipse([590 + sun_drift, 235, 675 + sun_drift, 320], fill=(255, 244, 168))
             draw.polygon([(wx0, wy1), (420, 285), (520, wy1)], fill=(116, 178, 128))
             draw.polygon([(500, wy1), (630, 275), (wx1, wy1)], fill=(86, 154, 108))
         else:
-            draw.ellipse([610, 235, 670, 295], fill=(224, 236, 255))
+            draw.ellipse([610 + math.sin(t_sec * 0.7) * 5.0, 235, 670 + math.sin(t_sec * 0.7) * 5.0, 295], fill=(224, 236, 255))
         draw.line([(540, wy0), (540, wy1)], fill=(138, 76, 36), width=8)
         draw.line([(wx0, 255), (wx1, 255)], fill=(138, 76, 36), width=8)
 
-        pts = [(x, 372 + int(math.sin((x / WIDTH) * math.pi * 3.0) * 16)) for x in range(80, WIDTH - 60, 40)]
+        pts = [(x, 372 + int(math.sin((x / WIDTH) * math.pi * 3.0 + t_sec * 1.4) * 16)) for x in range(80, WIDTH - 60, 40)]
         draw.line(pts, fill=(32, 36, 44), width=4)
         bulb_cols = [(250, 204, 21), (56, 249, 255), (244, 114, 182), (74, 222, 128)]
         for bi, (bx, by) in enumerate(pts[1::2]):
             col = bulb_cols[bi % len(bulb_cols)]
-            draw.ellipse([bx - 10, by - 4, bx + 10, by + 16], fill=col, outline=(24, 26, 34), width=2)
+            br = 9.0 + 3.0 * math.sin(t_sec * 3.2 + bi * 1.1)
+            draw.ellipse([bx - br, by - br + 6, bx + br, by + br + 6], fill=col, outline=(24, 26, 34), width=2)
 
         draw.polygon([(70, ground_y - 105), (170, ground_y - 105), (154, ground_y), (86, ground_y)], fill=(214, 112, 48), outline=(32, 24, 18), width=4)
-        for lx, ly, rx, ry in [(95, ground_y - 155, 22, 52), (125, ground_y - 185, 24, 72), (152, ground_y - 150, 20, 48)]:
+        sway_leaf = math.sin(t_sec * 1.8) * 5.0
+        for lx, ly, rx, ry in [(95 + sway_leaf * 0.7, ground_y - 155, 22, 52), (125 + sway_leaf, ground_y - 185, 24, 72), (152 + sway_leaf * 0.8, ground_y - 150, 20, 48)]:
             draw.ellipse([lx - rx, ly - ry, lx + rx, ly + ry], fill=(46, 194, 102), outline=(24, 76, 42), width=4)
         draw.rounded_rectangle([885, ground_y - 115, 1025, ground_y], radius=10, fill=(176, 106, 52), outline=(38, 24, 16), width=4)
         draw.rounded_rectangle([912, ground_y - 185, 998, ground_y - 115], radius=10, fill=(59, 130, 246), outline=(24, 34, 62), width=4)
@@ -1593,8 +1606,11 @@ def _draw_cartoon_backdrop(
             rw, rh = int(285 * sc), int(62 * sc)
             draw.ellipse([540 - rw, ground_y + 18 - rh, 540 + rw, ground_y + 18 + rh], fill=col, outline=(32, 24, 18), width=3)
     elif backdrop == "sunny_meadow":
-        draw.ellipse([800, 145, 960, 305], fill=(254, 240, 138))
-        for cx, cy in [(220, 225), (610, 260)]:
+        sr = 80.0 + math.sin(t_sec * 2.0) * 6.0
+        draw.ellipse([880 - sr * 1.25, 225 - sr * 1.25, 880 + sr * 1.25, 225 + sr * 1.25], fill=(254, 249, 195))
+        draw.ellipse([880 - sr, 225 - sr, 880 + sr, 225 + sr], fill=(254, 240, 138))
+        for ci, (cx_base, cy, spd) in enumerate([(220, 225, 22.0), (610, 260, 15.0)]):
+            cx = ((cx_base + t_sec * spd) % (WIDTH + 180)) - 90
             draw.ellipse([cx - 65, cy - 28, cx + 65, cy + 28], fill=(248, 252, 255))
             draw.ellipse([cx - 35, cy - 48, cx + 45, cy + 16], fill=(248, 252, 255))
         draw.ellipse([-140, ground_y - 130, 620, ground_y + 120], fill=(74, 202, 110))
@@ -1603,9 +1619,10 @@ def _draw_cartoon_backdrop(
         draw.line([(0, int(ground_y)), (WIDTH, int(ground_y))], fill=theme["accent"], width=5)
     elif backdrop == "stage_spotlight":
         draw.rectangle([0, int(ground_y), WIDTH, HEIGHT], fill=theme["ground"])
-        for sx, col in ((260, (56, 249, 255)), (540, (250, 204, 21)), (820, (244, 114, 182))):
+        for si, (sx, col) in enumerate(((260, (56, 249, 255)), (540, (250, 204, 21)), (820, (244, 114, 182)))):
+            sweep_x = 540.0 + math.sin(t_sec * 1.5 + si * 1.3) * 165.0
             draw.ellipse([sx - 45, 130, sx + 45, 175], fill=col)
-            draw.line([(sx, 175), (540, ground_y)], fill=col, width=4)
+            draw.line([(sx, 175), (sweep_x, ground_y)], fill=col, width=4)
         draw.ellipse([260, ground_y - 42, 820, ground_y + 72], fill=theme.get("rug", (168, 85, 247)), outline=theme["accent"], width=4)
 
 
@@ -2156,12 +2173,18 @@ def render_scene_frame(
         elif scene.action == "climb":
             char_x = _lerp(360.0, 620.0, progress)
             ground_y = _lerp(1230.0, 1080.0, progress)
-        elif scene.action in ("dig", "sharpen", "breakthrough", "pull_up"):
+        elif scene.action == "fall":
+            char_x = _lerp(565.0, 485.0, _ease_in_out(progress))
+        elif scene.action == "celebrate":
+            char_x = _lerp(495.0, 540.0, min(1.0, progress * 2.5)) + math.sin(scene_t * 2.1) * 32.0
+        elif scene.action in ("breakthrough", "stand_tall"):
+            char_x = _lerp(485.0, 540.0, _ease_in_out(min(1.0, progress * 1.6)))
+        elif scene.action in ("dig", "sharpen", "pull_up"):
             char_x = 540.0
         elif cartoon_style and scene.prop == "none" and not scene.second_character:
-            char_x = 540.0
+            char_x = _lerp(485.0, 540.0, min(1.0, progress * 2.0)) + math.sin(scene_t * 1.3) * 14.0
         else:
-            char_x = 480.0
+            char_x = 480.0 + math.sin(scene_t * 1.2) * 12.0
 
         if scene.extra_characters:
             try:
@@ -2255,27 +2278,30 @@ def render_scene_frame(
         if scene.speech_bubble:
             _draw_speech_bubble(draw, scene.speech_bubble, head_x, head_y)
 
-    if scene.camera and cam_target is not None:
-        cam_mode = str(scene.camera).lower().strip()
+    if cam_target is not None:
+        cam_mode = str(scene.camera or ("wide" if cartoon_style else "")).lower().strip()
         zoom = 1.0
         if cam_mode == "close_up":
-            zoom = 1.72
+            zoom = _lerp(1.64, 1.78, _ease_in_out(progress))
         elif cam_mode == "medium":
-            zoom = 1.38
+            zoom = _lerp(1.32, 1.44, _ease_in_out(progress))
         elif cam_mode == "zoom_in":
             zoom = _lerp(1.0, 1.65, _ease_in_out(progress))
         elif cam_mode == "zoom_out":
             zoom = _lerp(1.65, 1.0, _ease_in_out(progress))
-        else:
+        elif cam_mode == "wide":
+            zoom = _lerp(1.00, 1.06, _ease_in_out(progress))
+        elif cam_mode:
             try:
                 zoom = _clamp(float(cam_mode), 1.0, 2.4)
             except ValueError:
                 zoom = 1.0
-        if zoom > 1.02:
+        if zoom > 1.015:
             stage_h = 1310
             cw, ch = WIDTH / zoom, stage_h / zoom
+            focus_y = cam_target[1] + 28.0 if zoom > 1.15 else _lerp(stage_h * 0.50, cam_target[1] + 50.0, _clamp((zoom - 1.0) * 3.0, 0.0, 1.0))
             cx = _clamp(cam_target[0], cw * 0.5, WIDTH - cw * 0.5)
-            cy = _clamp(cam_target[1] + 28.0, ch * 0.5, stage_h - ch * 0.5)
+            cy = _clamp(focus_y, ch * 0.5, stage_h - ch * 0.5)
             x0, y0 = int(round(cx - cw * 0.5)), int(round(cy - ch * 0.5))
             x1, y1 = min(WIDTH, int(round(x0 + cw))), min(stage_h, int(round(y0 + ch)))
             stage_crop = frame.crop((x0, y0, x1, y1)).resize((WIDTH, stage_h), Image.Resampling.BICUBIC)
@@ -2386,7 +2412,7 @@ def _render_vertical_split(
     left_action = str(vs.get("left_action", "bed_phone"))
     _draw_stickman(
         draw,
-        265.0,
+        265.0 + math.sin(scene_t * 1.1) * 6.0,
         ground_y,
         left_action,
         scene_t,
@@ -2399,6 +2425,10 @@ def _render_vertical_split(
         cartoon_style=cartoon_style,
         outfit={"sweater": "#64748b", "scarf": "#475569", "shoes": "#1e293b"} if cartoon_style else None,
     )
+    if str(vs.get("left_prop", "bed")) == "bed":
+        # Subtle flickering phone glow beam on late-night sleeper side
+        glow_r = 16 + int(5 * math.sin(scene_t * 3.8))
+        draw.ellipse([265 - glow_r, ground_y - 175 - glow_r, 265 + glow_r, ground_y - 175 + glow_r], outline=(96, 165, 250), width=3)
 
     # Right scene (desk + lamp or pull-up/summit)
     right_prop = str(vs.get("right_prop", "desk"))
@@ -2414,9 +2444,10 @@ def _render_vertical_split(
         draw.line([(mid_x + 90, ground_y - 420), (WIDTH - 90, ground_y - 420)], fill=theme["accent"], width=9)
 
     right_action = str(vs.get("right_action", "study"))
+    rx_pos = mid_x + 270.0 if right_action == "pull_up" else _lerp(mid_x + 225.0, mid_x + 280.0, min(1.0, progress * 1.8))
     _draw_stickman(
         draw,
-        mid_x + 270.0,
+        rx_pos,
         ground_y,
         right_action,
         scene_t,

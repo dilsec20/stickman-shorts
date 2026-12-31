@@ -282,6 +282,19 @@ def test_cartoon_3d_extra_characters_charts_and_fallback(tmp_path: Path, monkeyp
         assert abs(p["torso_lean"]) <= 20.0
         assert p["hip_r"] + p["knee_r"] >= -85.0
 
+    # Continuous natural motion: key poses & split-screen frames must keep moving, never freeze like slides
+    for act in ("bed_phone", "study", "celebrate", "fall"):
+        assert se._compute_pose(act, 0.2, 0.1, 1.38, 1) != se._compute_pose(act, 1.0, 0.6, 1.38, 1)
+    vs_anim = SceneSpec(
+        theme="studio_teal",
+        style="cartoon_3d",
+        duration=3.5,
+        vertical_split={"left_action": "bed_phone", "right_action": "study", "left_prop": "bed", "right_prop": "desk"},
+    )
+    f_early = render_scene_frame(build_background_cache("studio_teal"), vs_anim, hook="TEST", scene_t=0.3, scene_duration=3.5, story_style="cartoon_3d")
+    f_mid = render_scene_frame(build_background_cache("studio_teal"), vs_anim, hook="TEST", scene_t=1.4, scene_duration=3.5, story_style="cartoon_3d")
+    assert f_early.tobytes() != f_mid.tobytes()
+
     # Defensive fallback: malformed colors / chart / extra_characters must not crash frame rendering
     bad_sc = SceneSpec(
         theme="studio_teal",
