@@ -382,29 +382,29 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
 
     if action == "walk":
         s = math.sin(cycle)
-        pose["bob"] = abs(math.cos(cycle)) * 8.0 * scale
-        pose["torso_lean"] = 10.0 * facing
-        pose["hip_l"] = 28.0 * s * facing
-        pose["knee_l"] = max(5.0, -28.0 * s) * facing
-        pose["hip_r"] = -28.0 * s * facing
-        pose["knee_r"] = max(5.0, 28.0 * s) * facing
-        pose["sh_l"] = -26.0 * s * facing
-        pose["elb_l"] = -22.0 * facing
-        pose["sh_r"] = 26.0 * s * facing
-        pose["elb_r"] = -22.0 * facing
+        pose["bob"] = abs(math.cos(cycle)) * 7.0 * scale
+        pose["torso_lean"] = 8.0 * facing
+        pose["hip_l"] = (2.0 + 26.0 * s) * facing
+        pose["knee_l"] = (-8.0 - max(0.0, -s) * 26.0) * facing
+        pose["hip_r"] = (2.0 - 26.0 * s) * facing
+        pose["knee_r"] = (-8.0 - max(0.0, s) * 26.0) * facing
+        pose["sh_l"] = -24.0 * s * facing
+        pose["elb_l"] = 22.0 * facing
+        pose["sh_r"] = 24.0 * s * facing
+        pose["elb_r"] = 22.0 * facing
     elif action == "run":
         c2 = t_sec * 8.0
         s = math.sin(c2)
-        pose["bob"] = abs(math.cos(c2)) * 16.0 * scale
-        pose["torso_lean"] = 24.0 * facing
-        pose["hip_l"] = 50.0 * s * facing
-        pose["knee_l"] = (-52.0 if s > 0 else -14.0) * facing
-        pose["hip_r"] = -50.0 * s * facing
-        pose["knee_r"] = (-52.0 if s < 0 else -14.0) * facing
-        pose["sh_l"] = -48.0 * s * facing
-        pose["elb_l"] = 72.0 * facing
-        pose["sh_r"] = 48.0 * s * facing
-        pose["elb_r"] = 72.0 * facing
+        pose["bob"] = abs(math.cos(c2)) * 14.0 * scale
+        pose["torso_lean"] = 18.0 * facing
+        pose["hip_l"] = (4.0 + 36.0 * s) * facing
+        pose["knee_l"] = (-16.0 - max(0.0, -s) * 44.0) * facing
+        pose["hip_r"] = (4.0 - 36.0 * s) * facing
+        pose["knee_r"] = (-16.0 - max(0.0, s) * 44.0) * facing
+        pose["sh_l"] = -44.0 * s * facing
+        pose["elb_l"] = 68.0 * facing
+        pose["sh_r"] = 44.0 * s * facing
+        pose["elb_r"] = 68.0 * facing
     elif action == "dig":
         swing = math.sin(t_sec * 3.8)
         pose["bob"] = (1.0 - abs(swing)) * 8.0 * scale
@@ -529,20 +529,34 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_l"] = (-36.0 - pulse) * facing
         pose["elb_l"] = -24.0 * facing
     elif action in ("celebrate", "stand_tall"):
-        hop = abs(math.sin(t_sec * 3.2))
+        hop = abs(math.sin(t_sec * 3.0))
         sway = math.sin(t_sec * 2.4)
-        lift = 144.0 if action == "celebrate" else 26.0
-        pose["bob"] = (hop * 22.0 if action == "celebrate" else (0.5 + 0.5 * sway) * 5.0) * scale
-        pose["torso_lean"] = (-4.0 + sway * 5.5) * facing
-        pose["head_tilt"] = (-8.0 + sway * 4.5) * facing
-        pose["hip_l"] = (16.0 + (hop * 14.0 if action == "celebrate" else sway * 3.0)) * facing
-        pose["knee_l"] = (-8.0 - (hop * 24.0 if action == "celebrate" else 0.0)) * facing
-        pose["hip_r"] = (-16.0 - (hop * 10.0 if action == "celebrate" else sway * 3.0)) * facing
-        pose["knee_r"] = (-8.0 - (hop * 20.0 if action == "celebrate" else 0.0)) * facing
-        pose["sh_l"] = lift + math.sin(t_sec * 3.4) * (20.0 if action == "celebrate" else 8.0)
-        pose["elb_l"] = 18.0 + math.cos(t_sec * 3.4) * (10.0 if action == "celebrate" else 4.0)
-        pose["sh_r"] = -lift - math.sin(t_sec * 3.4 + 0.6) * (20.0 if action == "celebrate" else 8.0)
-        pose["elb_r"] = -18.0 - math.cos(t_sec * 3.4) * (10.0 if action == "celebrate" else 4.0)
+        lift = 130.0 if action == "celebrate" else 28.0
+        pose["bob"] = (hop * 18.0 if action == "celebrate" else (0.5 + 0.5 * sway) * 5.0) * scale
+        pose["torso_lean"] = (-3.0 + sway * 4.5) * facing
+        pose["head_tilt"] = (-6.0 + sway * 4.0) * facing
+        pose["hip_l"] = (12.0 + (hop * 10.0 if action == "celebrate" else sway * 3.0)) * facing
+        pose["knee_l"] = (-14.0 - (hop * 20.0 if action == "celebrate" else 2.0)) * facing
+        pose["hip_r"] = (-10.0 + (hop * 10.0 if action == "celebrate" else -sway * 3.0)) * facing
+        pose["knee_r"] = (-12.0 - (hop * 20.0 if action == "celebrate" else 2.0)) * facing
+        # Keep back shoulder opening backward-up and front shoulder opening forward-up so arms frame the head cleanly
+        pose["sh_l"] = -(lift + math.sin(t_sec * 3.4) * (12.0 if action == "celebrate" else 6.0)) * facing
+        pose["elb_l"] = (-22.0 if action == "celebrate" else 14.0) * facing
+        pose["sh_r"] = (lift + math.sin(t_sec * 3.4 + 0.5) * (12.0 if action == "celebrate" else 6.0)) * facing
+        pose["elb_r"] = (22.0 if action == "celebrate" else -14.0) * facing
+    elif action == "jump_reach":
+        tuck = math.sin(t_sec * 4.0) * 4.0
+        pose["bob"] = 4.0 * scale
+        pose["torso_lean"] = 18.0 * facing
+        pose["head_tilt"] = -16.0 * facing
+        pose["hip_r"] = (48.0 + tuck) * facing
+        pose["knee_r"] = -64.0 * facing
+        pose["hip_l"] = (-18.0 - tuck) * facing
+        pose["knee_l"] = -42.0 * facing
+        pose["sh_r"] = 152.0 * facing
+        pose["elb_r"] = 12.0 * facing
+        pose["sh_l"] = -38.0 * facing
+        pose["elb_l"] = 30.0 * facing
     elif action == "fall":
         drop = _ease_in_out(progress)
         wobble = math.sin(t_sec * 5.8) * 6.5
@@ -554,10 +568,10 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["knee_l"] = (-18.0 - 16.0 * drop) * facing
         pose["hip_r"] = (-16.0 - math.sin(t_sec * 4.4) * 8.0) * facing
         pose["knee_r"] = (-10.0 - 12.0 * drop) * facing
-        pose["sh_l"] = (126.0 + wobble * 3.8) * facing
+        pose["sh_l"] = -(118.0 + wobble * 3.8) * facing
         pose["elb_l"] = (22.0 + math.sin(t_sec * 5.0) * 14.0) * facing
-        pose["sh_r"] = -(116.0 + wobble * 3.8) * facing
-        pose["elb_r"] = (-22.0 - math.sin(t_sec * 5.0) * 14.0) * facing
+        pose["sh_r"] = (114.0 + wobble * 3.8) * facing
+        pose["elb_r"] = -(22.0 + math.sin(t_sec * 5.0) * 14.0) * facing
     elif action == "bed_phone":
         scroll = math.sin(t_sec * 3.0)
         breath = math.sin(t_sec * 1.8)
@@ -599,16 +613,16 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
     elif action == "walk_away_sad":
         s = math.sin(t_sec * 3.0)
         pose["bob"] = abs(math.cos(t_sec * 3.0)) * 4.0 * scale
-        pose["torso_lean"] = 18.0 * facing
-        pose["head_tilt"] = 36.0 * facing
+        pose["torso_lean"] = 16.0 * facing
+        pose["head_tilt"] = 28.0 * facing
         pose["hip_l"] = 18.0 * s * facing
-        pose["knee_l"] = max(4.0, -18.0 * s) * facing
+        pose["knee_l"] = (-8.0 - max(0.0, -s) * 16.0) * facing
         pose["hip_r"] = -18.0 * s * facing
-        pose["knee_r"] = max(4.0, 18.0 * s) * facing
+        pose["knee_r"] = (-8.0 - max(0.0, s) * 16.0) * facing
         pose["sh_l"] = -10.0 * facing
-        pose["elb_l"] = -8.0 * facing
+        pose["elb_l"] = 12.0 * facing
         pose["sh_r"] = 10.0 * facing
-        pose["elb_r"] = -8.0 * facing
+        pose["elb_r"] = 12.0 * facing
 
     return pose
 
@@ -779,6 +793,21 @@ def _draw_face_expression(
             width=max(2, int(3 * scale)),
         )
 
+    # Expressive cartoon mouth below cheeks
+    mx = cx
+    my = cy + head_r * 0.44
+    mw = head_r * 0.28
+    mouth_col = (28, 22, 26) if is_light_head else (240, 246, 255)
+    lw_m = max(2, int(3.0 * scale))
+    if norm in ("happy", "winning"):
+        draw.chord([mx - mw, my - mw * 0.45, mx + mw, my + mw * 0.75], start=10, end=170, fill=(195, 62, 74), outline=mouth_col, width=lw_m)
+    elif norm == "shocked":
+        draw.ellipse([mx - mw * 0.42, my - mw * 0.45, mx + mw * 0.42, my + mw * 0.55], fill=(64, 24, 34), outline=mouth_col, width=lw_m)
+    elif norm in ("sad", "heartbroken", "angry"):
+        draw.arc([mx - mw * 0.85, my, mx + mw * 0.85, my + mw * 0.9], start=200, end=340, fill=mouth_col, width=lw_m)
+    else:
+        draw.arc([mx - mw * 0.75, my - mw * 0.25, mx + mw * 0.75, my + mw * 0.45], start=15, end=165, fill=mouth_col, width=lw_m)
+
 
 def _draw_stickman(
     draw: ImageDraw.ImageDraw,
@@ -798,31 +827,42 @@ def _draw_stickman(
     emotion: str = "none",
     cartoon_style: bool = False,
     outfit: dict[str, Any] | None = None,
+    shadow_y: float | None = None,
 ) -> tuple[float, float, float, float]:
-    """Draw an articulated stickman with optional gender styling, cartoon_3d outfit shading & expression."""
-    limb_w = max(8, int((13 if cartoon_style else 16) * scale))
-    torso_w = max(11, int((28 if cartoon_style else 21) * scale))
-    head_r = (42 if cartoon_style else 34) * scale
-    torso_len = 104 * scale
-    upper_arm = 54 * scale
-    forearm = 50 * scale
-    thigh = 68 * scale
-    shin = 64 * scale
+    """Draw an articulated character with proportional 3D-toon human silhouette when cartoon_style=True."""
+    limb_w = max(8, int((18 if cartoon_style else 16) * scale))
+    arm_w = max(7, int((15 if cartoon_style else 15) * scale))
+    torso_w = max(11, int((30 if cartoon_style else 21) * scale))
+    head_r = (37 if cartoon_style else 34) * scale
+    torso_len = (100 if cartoon_style else 104) * scale
+    upper_arm = 52 * scale
+    forearm = 48 * scale
+    thigh = 66 * scale
+    shin = 62 * scale
 
     pose = _compute_pose(action, t_sec, progress, scale, facing)
     pelvis = (base_x, ground_y - (thigh + shin) * 0.91 - pose["bob"] + pose["crouch"])
 
-    l_knee = _joint(pelvis, pose["hip_l"], thigh)
+    neck = _joint(pelvis, 180.0 - pose["torso_lean"], torso_len)
+    head_neck_dist = head_r * (1.28 if cartoon_style else 1.06)
+    head_center = _joint(neck, 180.0 - pose["torso_lean"] * 0.55 - pose["head_tilt"], head_neck_dist)
+
+    # Separate left/right hip & shoulder sockets in cartoon_3d for natural human body structure
+    hip_off = (6.0 * facing * scale) if cartoon_style else 0.0
+    sh_off = (9.0 * facing * scale) if cartoon_style else 0.0
+    l_hip_pt = (pelvis[0] - hip_off, pelvis[1])
+    r_hip_pt = (pelvis[0] + hip_off, pelvis[1])
+    l_sh_pt = (neck[0] - sh_off, neck[1] + (8.0 * scale if cartoon_style else 0.0))
+    r_sh_pt = (neck[0] + sh_off, neck[1] + (8.0 * scale if cartoon_style else 0.0))
+
+    l_knee = _joint(l_hip_pt, pose["hip_l"], thigh)
     l_foot = _joint(l_knee, pose["hip_l"] + pose["knee_l"], shin)
-    r_knee = _joint(pelvis, pose["hip_r"], thigh)
+    r_knee = _joint(r_hip_pt, pose["hip_r"], thigh)
     r_foot = _joint(r_knee, pose["hip_r"] + pose["knee_r"], shin)
 
-    neck = _joint(pelvis, 180.0 - pose["torso_lean"], torso_len)
-    head_center = _joint(neck, 180.0 - pose["torso_lean"] * 0.55 - pose["head_tilt"], head_r * 1.06)
-
-    l_elb = _joint(neck, pose["sh_l"], upper_arm)
+    l_elb = _joint(l_sh_pt, pose["sh_l"], upper_arm)
     l_hand = _joint(l_elb, pose["sh_l"] + pose["elb_l"], forearm)
-    r_elb = _joint(neck, pose["sh_r"], upper_arm)
+    r_elb = _joint(r_sh_pt, pose["sh_r"], upper_arm)
     r_hand = _joint(r_elb, pose["sh_r"] + pose["elb_r"], forearm)
 
     outline = (22, 20, 28) if cartoon_style else (14, 16, 22)
@@ -830,21 +870,25 @@ def _draw_stickman(
     rim_off = (-2.0 * facing, -2.0)
 
     out_cfg = outfit or {}
-    limb_col = _parse_color(out_cfg.get("limb_color"), (36, 50, 88)) if cartoon_style else color
-    head_col = _parse_color(out_cfg.get("head_color"), color)
+    limb_col = _parse_color(out_cfg.get("limb_color"), (45, 62, 102)) if cartoon_style else color
+    head_col = _parse_color(out_cfg.get("head_color"), (255, 224, 196) if cartoon_style else color)
     sweater_col = _parse_color(out_cfg.get("sweater") or out_cfg.get("color"), accent if is_hero else (72, 132, 198))
     scarf_col = _parse_color(out_cfg.get("scarf"), (16, 185, 129) if is_hero else (244, 63, 94))
     shoe_col = _parse_color(out_cfg.get("shoes"), (59, 130, 246) if is_hero else (71, 85, 105))
 
     # Ground contact shadow + ambient occlusion + hero aura
-    shadow_w = (36 if (cartoon_style and ground_y < 1200) else (68 if cartoon_style else 58)) * scale
-    if cartoon_style:
-        outer_col = (72, 78, 92) if ground_y < 1200 else (122, 72, 38)
-        inner_col = (38, 44, 56) if ground_y < 1200 else (64, 34, 18)
-        draw.ellipse([base_x - shadow_w * 1.15, ground_y - 10, base_x + shadow_w * 1.15, ground_y + 20], fill=outer_col)
-        draw.ellipse([base_x - shadow_w * 0.72, ground_y - 6, base_x + shadow_w * 0.72, ground_y + 12], fill=inner_col)
-    else:
-        draw.ellipse([base_x - shadow_w, ground_y - 10, base_x + shadow_w, ground_y + 14], fill=(16, 18, 26))
+    s_y = ground_y if shadow_y is None else shadow_y
+    if s_y >= 0.0:
+        lift_fade = max(0.35, 1.0 - max(0.0, s_y - ground_y) / 280.0)
+        shadow_w = ((52 if cartoon_style else 58) * lift_fade) * scale
+        if cartoon_style:
+            is_bright_grass = s_y >= 1200.0
+            outer_col = (18, 94, 48) if is_bright_grass else (54, 62, 76)
+            inner_col = (12, 68, 34) if is_bright_grass else (32, 38, 48)
+            draw.ellipse([base_x - shadow_w, s_y - 6, base_x + shadow_w, s_y + 11], fill=outer_col)
+            draw.ellipse([base_x - shadow_w * 0.62, s_y - 3, base_x + shadow_w * 0.62, s_y + 7], fill=inner_col)
+        else:
+            draw.ellipse([base_x - shadow_w, s_y - 10, base_x + shadow_w, s_y + 14], fill=(16, 18, 26))
     if is_hero and not cartoon_style:
         aura_r = 88 * scale
         aura_col = (210, 56, 72) if emotion == "heartbroken" else (accent[0] // 3, accent[1] // 3, accent[2] // 3)
@@ -869,9 +913,19 @@ def _draw_stickman(
         _draw_capsule_limb(draw, tail_mid, tail_tip, hair_col, outline, max(4, int(9 * scale)), rim_color=rim, rim_offset=rim_off, shading_3d=cartoon_style)
         draw.ellipse([tie_x - 6 * scale, tie_y - 6 * scale, tie_x + 6 * scale, tie_y + 6 * scale], fill=accent, outline=outline, width=2)
 
-    # Back limbs -> torso (+ colorful 3D sweater / flared tunic) -> head -> front limbs
-    for p1, p2 in [(pelvis, l_knee), (l_knee, l_foot), (neck, l_elb), (l_elb, l_hand)]:
+    # Back leg -> denim hip bridge -> back sleeved arm -> anatomical torso/jacket -> skin neck -> front leg -> head -> front arm
+    if cartoon_style:
+        hip_span = max(8.0 * scale, abs(r_hip_pt[0] - l_hip_pt[0]) + 4.0 * scale)
+        _draw_capsule_limb(draw, (pelvis[0] - hip_span * 0.5, pelvis[1] + 2 * scale), (pelvis[0] + hip_span * 0.5, pelvis[1] + 2 * scale), limb_col, outline, max(10, int(19 * scale)), shading_3d=True)
+    for p1, p2 in [(l_hip_pt, l_knee), (l_knee, l_foot)]:
         _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off, shading_3d=cartoon_style)
+    if cartoon_style:
+        _draw_capsule_limb(draw, l_sh_pt, l_elb, sweater_col, outline, arm_w, shading_3d=True)
+        _draw_capsule_limb(draw, l_elb, l_hand, _shade_color(sweater_col, 0.92), outline, max(6, int(arm_w * 0.88)), shading_3d=True)
+        _draw_3d_sphere(draw, l_hand[0], l_hand[1], 8.5 * scale, head_col, outline, outline_w=max(2, int(2.5 * scale)))
+    else:
+        for p1, p2 in [(l_sh_pt, l_elb), (l_elb, l_hand)]:
+            _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off)
 
     if gender == "girl":
         waist = (pelvis[0] * 0.65 + neck[0] * 0.35, pelvis[1] * 0.65 + neck[1] * 0.35)
@@ -887,44 +941,66 @@ def _draw_stickman(
         draw.line([(pelvis[0] - hem_w, hem_y), (pelvis[0] + hem_w, hem_y)], fill=accent, width=max(2, int(3 * scale)))
 
     if cartoon_style:
-        _draw_capsule_limb(draw, pelvis, neck, sweater_col, outline, torso_w, rim_color=None, shading_3d=True)
-        # Ribbed sweater hem, center fold/buttons, and volumetric neck scarf
-        _draw_capsule_limb(draw, (pelvis[0] - 11 * scale, pelvis[1] + 4 * scale), (pelvis[0] + 11 * scale, pelvis[1] + 4 * scale), _shade_color(sweater_col, 0.78), outline, max(6, int(11 * scale)), shading_3d=True)
-        mid_t = ((pelvis[0] + neck[0]) * 0.5, (pelvis[1] + neck[1]) * 0.5)
-        for dy_b in (-14 * scale, 12 * scale):
-            bx = mid_t[0] + 4 * facing * scale
-            by = mid_t[1] + dy_b
-            draw.ellipse([bx - 4.5 * scale, by - 4.5 * scale, bx + 4.5 * scale, by + 4.5 * scale], fill=(38, 28, 22))
-        _draw_capsule_limb(draw, (neck[0] - 18 * scale, neck[1] + 8 * scale), (neck[0] + 18 * scale, neck[1] + 8 * scale), scarf_col, outline, max(8, int(14 * scale)), shading_3d=True)
-        _draw_capsule_limb(draw, (neck[0] + 8 * facing * scale, neck[1] + 10 * scale), (neck[0] + 18 * facing * scale, neck[1] + 44 * scale), scarf_col, outline, max(6, int(11 * scale)), shading_3d=True)
+        # Visible anatomical skin neck leading smoothly into jacket collar
+        neck_top = ((neck[0] + head_center[0]) * 0.5, (neck[1] + head_center[1]) * 0.5)
+        _draw_capsule_limb(draw, neck, neck_top, head_col, outline, max(8, int(13 * scale)), shading_3d=True)
+        # Sculpted tapered 3D hoodie/jacket torso (broader chest -> natural waist -> ribbed hem)
+        lr = math.radians(pose["torso_lean"])
+        px_u, py_u = math.cos(lr), math.sin(lr)
+        sh_f, sh_b = 24.0 * scale, 22.0 * scale
+        hp_f, hp_b = 18.0 * scale, 16.0 * scale
+        chest_pt = (neck[0] - facing * px_u * 2.0, neck[1] + 6.0 * scale)
+        body_poly = [
+            (chest_pt[0] - sh_b * px_u, chest_pt[1] - sh_b * py_u),
+            (chest_pt[0] + sh_f * px_u, chest_pt[1] + sh_f * py_u),
+            (pelvis[0] + hp_f * px_u, pelvis[1] + hp_f * py_u),
+            (pelvis[0] - hp_b * px_u, pelvis[1] - hp_b * py_u),
+        ]
+        draw.polygon(body_poly, fill=sweater_col, outline=outline)
+        draw.line(body_poly + [body_poly[0]], fill=outline, width=max(3, int(4 * scale)))
+        # Subtle 3D chest shading + center zip + ribbed collar & waist cuff
+        hi_poly = [
+            (chest_pt[0] - sh_b * 0.85 * px_u, chest_pt[1] - sh_b * 0.85 * py_u),
+            (chest_pt[0] + 2.0 * px_u, chest_pt[1] + 2.0 * py_u),
+            (pelvis[0] + 2.0 * px_u, pelvis[1] + 2.0 * py_u),
+            (pelvis[0] - hp_b * 0.85 * px_u, pelvis[1] - hp_b * 0.85 * py_u),
+        ]
+        draw.polygon(hi_poly, fill=_shade_color(sweater_col, 1.14))
+        draw.line([(chest_pt[0] + facing * 6 * scale, chest_pt[1] + 4 * scale), (pelvis[0] + facing * 6 * scale, pelvis[1] - 4 * scale)], fill=_shade_color(sweater_col, 0.72), width=max(2, int(3 * scale)))
+        _draw_capsule_limb(draw, (pelvis[0] - 16 * scale * px_u, pelvis[1] - 16 * scale * py_u), (pelvis[0] + 16 * scale * px_u, pelvis[1] + 16 * scale * py_u), _shade_color(sweater_col, 0.75), outline, max(6, int(10 * scale)), shading_3d=True)
+        _draw_capsule_limb(draw, (neck[0] - 14 * scale * px_u, neck[1] + 4 * scale - 14 * scale * py_u), (neck[0] + 14 * scale * px_u, neck[1] + 4 * scale + 14 * scale * py_u), scarf_col, outline, max(6, int(10 * scale)), shading_3d=True)
     else:
         _draw_capsule_limb(draw, pelvis, neck, color, outline, torso_w, rim_color=rim, rim_offset=rim_off)
 
-    for p1, p2 in [(pelvis, r_knee), (r_knee, r_foot), (neck, r_elb), (r_elb, r_hand)]:
+    for p1, p2 in [(r_hip_pt, r_knee), (r_knee, r_foot)]:
         _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off, shading_3d=cartoon_style)
 
     if cartoon_style:
-        # 3D rounded sneakers with white sole & toe shine + spherical hands
+        # Directional 3D sneakers aligned strictly to `facing`
         shoe_hi = _shade_color(shoe_col, 1.32)
         for fx, fy in (l_foot, r_foot):
-            draw.ellipse([fx - 15 * scale, fy + 2 * scale, fx + 19 * scale, fy + 11 * scale], fill=(244, 247, 252), outline=outline, width=max(2, int(2.5 * scale)))
-            draw.ellipse([fx - 15 * scale, fy - 8 * scale, fx + 18 * scale, fy + 7 * scale], fill=shoe_col, outline=outline, width=max(2, int(2.5 * scale)))
-            draw.ellipse([fx - 8 * scale, fy - 6 * scale, fx + 8 * scale, fy + 1 * scale], fill=shoe_hi)
-        for hx_p, hy_p in (l_hand, r_hand):
-            _draw_3d_sphere(draw, hx_p, hy_p, 9.5 * scale, head_col, outline, outline_w=max(2, int(2.5 * scale)))
+            x_back = fx - 12 * facing * scale
+            x_toe = fx + 23 * facing * scale
+            sx0, sx1 = min(x_back, x_toe), max(x_back, x_toe)
+            draw.rounded_rectangle([sx0, fy, sx1, fy + 10 * scale], radius=max(3, int(4 * scale)), fill=(244, 247, 252), outline=outline, width=max(2, int(2.5 * scale)))
+            draw.ellipse([sx0, fy - 9 * scale, sx1, fy + 6 * scale], fill=shoe_col, outline=outline, width=max(2, int(2.5 * scale)))
+            draw.ellipse([(sx0 + sx1) * 0.5 - 6 * scale, fy - 7 * scale, (sx0 + sx1) * 0.5 + 8 * scale, fy], fill=shoe_hi)
 
-    # Head with rim halo (classic) or 3D shading + hair tuft (cartoon_3d)
-    if cartoon_style and gender != "girl" and out_cfg.get("hair", "tuft") == "tuft":
-        tuft_col = _parse_color(out_cfg.get("hair_color"), (116, 76, 178))
-        for dx_h, dy_h, tx, ty in ((-8, -head_r, -16, -head_r - 22), (0, -head_r, 2, -head_r - 26), (9, -head_r, 18, -head_r - 20)):
-            draw.line([(head_center[0] + dx_h * scale, head_center[1] + dy_h * 0.92), (head_center[0] + tx * scale, head_center[1] + ty * 0.92)], fill=tuft_col, width=max(4, int(7 * scale)))
-
+    # Head with sculpted 3D skin + hair dome (cartoon_3d) or rim halo (classic)
     if cartoon_style:
         _draw_3d_sphere(draw, head_center[0], head_center[1], head_r, head_col, outline, outline_w=max(2, int(3 * scale)))
         for sx in (-0.42, 0.42):
-            cx_k = head_center[0] + (facing * head_r * 0.18) + sx * head_r * 0.85
-            cy_k = head_center[1] + head_r * 0.34
-            draw.ellipse([cx_k - 7 * scale, cy_k - 4 * scale, cx_k + 7 * scale, cy_k + 4 * scale], fill=(255, 168, 168))
+            cx_k = head_center[0] + (facing * head_r * 0.18) + sx * head_r * 0.82
+            cy_k = head_center[1] + head_r * 0.30
+            draw.ellipse([cx_k - 6 * scale, cy_k - 3.5 * scale, cx_k + 6 * scale, cy_k + 3.5 * scale], fill=(248, 162, 148))
+        if gender != "girl" and out_cfg.get("hair", "tuft") != "none":
+            hair_col = _parse_color(out_cfg.get("hair_color"), (52, 38, 64))
+            hx_c, hy_c = head_center[0], head_center[1]
+            draw.chord([hx_c - head_r * 1.04, hy_c - head_r * 1.12, hx_c + head_r * 1.04, hy_c + head_r * 0.55], start=170 if facing >= 0 else 190, end=350 if facing >= 0 else 10, fill=hair_col, outline=outline, width=max(2, int(2.5 * scale)))
+            bx0 = hx_c - facing * head_r * 0.98
+            bx1 = hx_c - facing * head_r * 0.42
+            draw.ellipse([min(bx0, bx1), hy_c - head_r * 0.78, max(bx0, bx1), hy_c + head_r * 0.18], fill=hair_col, outline=outline, width=max(2, int(2 * scale)))
+            draw.ellipse([hx_c - head_r * 0.45, hy_c - head_r * 1.02, hx_c + head_r * 0.45, hy_c - head_r * 0.68], fill=_shade_color(hair_col, 1.28))
     else:
         if rim is not None:
             draw.ellipse(
@@ -987,6 +1063,15 @@ def _draw_stickman(
             for ex_g in (cx_g - sep_g * 0.85, cx_g + sep_g * 0.85):
                 draw.ellipse([ex_g - lr, cy_g - lr, ex_g + lr, cy_g + lr], outline=g_col, width=max(3, int(4 * scale)))
             draw.line([(cx_g - sep_g * 0.85 + lr, cy_g), (cx_g + sep_g * 0.85 - lr, cy_g)], fill=g_col, width=max(3, int(4 * scale)))
+
+    # Draw front sleeved arm AFTER face/head so front swing arm overlaps jacket cleanly
+    if cartoon_style:
+        _draw_capsule_limb(draw, r_sh_pt, r_elb, sweater_col, outline, arm_w, shading_3d=True)
+        _draw_capsule_limb(draw, r_elb, r_hand, _shade_color(sweater_col, 1.05), outline, max(6, int(arm_w * 0.88)), shading_3d=True)
+        _draw_3d_sphere(draw, r_hand[0], r_hand[1], 8.5 * scale, head_col, outline, outline_w=max(2, int(2.5 * scale)))
+    else:
+        for p1, p2 in [(r_sh_pt, r_elb), (r_elb, r_hand)]:
+            _draw_capsule_limb(draw, p1, p2, limb_col, outline, limb_w, rim_color=rim, rim_offset=rim_off)
 
     # Hand-held props
     if prop_item in ("rock_wall", "diamonds") or action == "dig":
@@ -2224,58 +2309,77 @@ def render_scene_frame(
                 )
 
         hero_ground_y = ground_y
+        hero_shadow_y: float | None = None
         hero_action = scene.action
+        hero_facing = 1
         if scene.prop == "goal_steps":
             if scene.action in ("climb", "walk", "study"):
                 hero_action = "walk"
-                # Smoothly walk & climb steps 1 -> 4 right as each step rises into place
+                hero_shadow_y = -1.0  # Keep stairs clean of floating discs over block edges
+                # Smoothly walk & step-hop onto steps 1 -> 4 right as each step rises into place
                 if progress < 0.14:
                     char_x = _lerp(215.0, 235.0, progress / 0.14)
                     hero_ground_y = ground_y
+                    hero_shadow_y = ground_y
                 elif progress < 0.30:
                     f = _ease_in_out((progress - 0.14) / 0.16)
-                    char_x = _lerp(235.0, 305.0, f)
-                    hero_ground_y = _lerp(ground_y, ground_y - 55.0, f)
+                    char_x = _lerp(235.0, 301.0, f)
+                    hero_ground_y = _lerp(ground_y, ground_y - 55.0, f) - math.sin(f * math.pi) * 14.0
                 elif progress < 0.50:
                     f = _ease_in_out((progress - 0.30) / 0.20)
-                    char_x = _lerp(305.0, 405.0, f)
-                    hero_ground_y = _lerp(ground_y - 55.0, ground_y - 112.0, f)
+                    char_x = _lerp(301.0, 403.0, f)
+                    hero_ground_y = _lerp(ground_y - 55.0, ground_y - 112.0, f) - math.sin(f * math.pi) * 16.0
                 elif progress < 0.70:
                     f = _ease_in_out((progress - 0.50) / 0.20)
-                    char_x = _lerp(405.0, 505.0, f)
-                    hero_ground_y = _lerp(ground_y - 112.0, ground_y - 169.0, f)
+                    char_x = _lerp(403.0, 505.0, f)
+                    hero_ground_y = _lerp(ground_y - 112.0, ground_y - 169.0, f) - math.sin(f * math.pi) * 16.0
                 else:
                     f = _ease_in_out((progress - 0.70) / 0.30)
-                    char_x = _lerp(505.0, 608.0, f)
-                    hero_ground_y = _lerp(ground_y - 169.0, ground_y - 226.0, f)
+                    char_x = _lerp(505.0, 607.0, f)
+                    hero_ground_y = _lerp(ground_y - 169.0, ground_y - 226.0, f) - math.sin(f * math.pi) * 14.0
             elif scene.action in ("celebrate", "stand_tall", "breakthrough"):
+                hero_shadow_y = -1.0
                 if progress < 0.22:
                     hero_action = "walk"
                     f = _ease_in_out(progress / 0.22)
-                    char_x = _lerp(608.0, 708.0, f)
-                    hero_ground_y = _lerp(ground_y - 226.0, ground_y - 283.0, f)
+                    char_x = _lerp(607.0, 709.0, f)
+                    hero_ground_y = _lerp(ground_y - 226.0, ground_y - 283.0, f) - math.sin(f * math.pi) * 14.0
                 elif progress < 0.42:
                     hero_action = "walk"
                     f = _ease_in_out((progress - 0.22) / 0.20)
-                    char_x = _lerp(708.0, 804.0, f)
-                    hero_ground_y = _lerp(ground_y - 283.0, ground_y - 340.0, f)
+                    char_x = _lerp(709.0, 812.0, f)
+                    hero_ground_y = _lerp(ground_y - 283.0, ground_y - 340.0, f) - math.sin(f * math.pi) * 16.0
                 else:
                     hero_action = scene.action
-                    char_x = 804.0 + math.sin(scene_t * 2.0) * 8.0
+                    char_x = 812.0 + math.sin(scene_t * 2.0) * 8.0
                     hero_ground_y = ground_y - 340.0
             else:
-                # Approach sheer wall, attempt high jump, stumble & step cleanly back to x=215
-                if progress < 0.36:
+                # Approach high ledge, leap high reaching for trophy, miss/land low, turn cleanly & walk back
+                hero_shadow_y = ground_y
+                if progress < 0.30:
                     hero_action = "walk"
-                    char_x = _lerp(245.0, 575.0, _ease_in_out(progress / 0.36))
-                elif progress < 0.62:
-                    jf = (progress - 0.36) / 0.26
-                    hero_action = "celebrate"
-                    char_x = 575.0
-                    hero_ground_y = ground_y - math.sin(jf * math.pi) * 75.0
+                    hero_facing = 1
+                    char_x = _lerp(245.0, 595.0, _ease_in_out(progress / 0.30))
+                elif progress < 0.52:
+                    jf = (progress - 0.30) / 0.22
+                    hero_action = "jump_reach"
+                    hero_facing = 1
+                    char_x = 595.0 + math.sin(jf * math.pi) * 75.0
+                    hero_ground_y = ground_y - math.sin(jf * math.pi) * 195.0
+                elif progress < 0.68:
+                    lf = _ease_in_out((progress - 0.52) / 0.16)
+                    hero_action = "kneel"
+                    hero_facing = 1
+                    char_x = _lerp(615.0, 585.0, lf)
+                    hero_ground_y = ground_y
+                elif progress < 0.90:
+                    hero_action = "walk_away_sad"
+                    hero_facing = -1
+                    char_x = _lerp(585.0, 225.0, _ease_in_out((progress - 0.68) / 0.22))
                 else:
-                    hero_action = scene.action
-                    char_x = _lerp(575.0, 215.0, _ease_in_out((progress - 0.62) / 0.38))
+                    hero_action = "think"
+                    hero_facing = 1
+                    char_x = 225.0
         elif scene.action in ("walk", "run", "walk_away_sad"):
             char_x = _lerp(240.0, 740.0, progress)
         elif scene.action == "climb":
@@ -2355,13 +2459,14 @@ def render_scene_frame(
             scale=hero_scale,
             color=theme["stick"],
             accent=theme["accent"],
-            facing=1,
+            facing=hero_facing,
             prop_item=scene.prop,
             is_hero=True,
             gender=scene.hero_gender,
             emotion=scene.hero_emotion,
             cartoon_style=cartoon_style,
             outfit=hero_out,
+            shadow_y=hero_shadow_y,
         )
         cam_target = (head_x, head_y + 24.0)
         if scene.action in ("dig", "sharpen", "breakthrough", "celebrate", "stand_tall"):
@@ -2415,7 +2520,8 @@ def render_scene_frame(
             stage_crop = frame.crop((x0, y0, x1, y1)).resize((WIDTH, stage_h), Image.Resampling.BICUBIC)
             frame.paste(stage_crop, (0, 0))
             draw = ImageDraw.Draw(frame)
-            draw.line([(0, stage_h), (WIDTH, stage_h)], fill=theme["accent"], width=4)
+            if not cartoon_style:
+                draw.line([(0, stage_h), (WIDTH, stage_h)], fill=theme["accent"], width=4)
             if burst is not None:
                 burst = ((burst[0] - x0) * (WIDTH / max(1, x1 - x0)), (burst[1] - y0) * (stage_h / max(1, y1 - y0)))
 

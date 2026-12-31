@@ -714,3 +714,35 @@ def test_facebook_reel_params_and_dotenv(tmp_path: Path, monkeypatch):
     assert "scheduled_publish_time" in params
     assert "#Shorts" not in params["title"]
     assert "#Reels" in params["description"]
+
+
+def test_natural_knee_elbow_kinematics_and_goal_steps_facing():
+    from stickman_engine import _compute_pose
+
+    for act in ("walk", "run", "jump_reach", "walk_away_sad"):
+        for t in (0.1, 0.55, 1.25, 2.4):
+            p_pos = _compute_pose(act, t, progress=0.45, scale=1.0, facing=1)
+            assert p_pos["knee_l"] <= 0.0, f"{act} left knee hyperextended at t={t}: {p_pos}"
+            assert p_pos["knee_r"] <= 0.0, f"{act} right knee hyperextended at t={t}: {p_pos}"
+            assert p_pos["elb_l"] >= 0.0, f"{act} left elbow bent backwards at t={t}: {p_pos}"
+            assert p_pos["elb_r"] >= 0.0, f"{act} right elbow bent backwards at t={t}: {p_pos}"
+
+            p_neg = _compute_pose(act, t, progress=0.45, scale=1.0, facing=-1)
+            assert p_neg["knee_l"] >= 0.0
+            assert p_neg["knee_r"] >= 0.0
+
+    bg = build_background_cache("sunny_sky")
+    sc = SceneSpec(
+        narration="Stop rushing.",
+        subtitle="Stop rushing.",
+        action="fall",
+        prop="goal_steps",
+        theme="sunny_sky",
+        backdrop="sunny_meadow",
+        hero_emotion="determined",
+        camera="wide",
+        style="cartoon_3d",
+    )
+    for t in (1.2, 2.4, 3.6, 4.7, 5.5):
+        img = render_scene_frame(bg, sc, "GOAL TOO HIGH?", t, 5.8, story_style="cartoon_3d")
+        assert img.size == (WIDTH, HEIGHT)
