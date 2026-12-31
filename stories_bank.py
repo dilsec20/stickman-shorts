@@ -589,7 +589,7 @@ def load_stories_from_json(path: Path) -> list[StorySpec]:
                 tags=list(item.get("tags", ["motivation", "stickman", "shorts"])),
                 scenes=scenes,
                 voice=item.get("voice", "en-US-AndrewNeural"),
-                voice_rate=item.get("voice_rate", "+6%"),
+                voice_rate=item.get("voice_rate", "+0%"),
                 mode=item.get("mode", "narrated"),
                 style=item.get("style", "classic"),
                 music_style=item.get("music_style", "auto"),

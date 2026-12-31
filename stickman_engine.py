@@ -274,7 +274,7 @@ class StorySpec:
     tags: list[str] = field(default_factory=lambda: ["motivation", "stickman", "shorts"])
     scenes: list[SceneSpec] = field(default_factory=list)
     voice: str = "en-US-AndrewNeural"
-    voice_rate: str = "+6%"
+    voice_rate: str = "+0%"
     mode: str = "narrated"  # "narrated" or "visual"
     style: str = "classic"  # "classic" or "cartoon_3d"
     music_style: str = "auto"  # "auto", "drone", "sad_piano", "tension_tick", "dark_pulse", "uplifting_dawn", "heartbreak_comeback"
@@ -363,8 +363,8 @@ def build_background_cache(theme_name: str, width: int = WIDTH, height: int = HE
 
 
 def _compute_pose(action: str, t_sec: float, progress: float, scale: float, facing: int) -> dict[str, float]:
-    """Return joint angles and vertical bob for a given action."""
-    cycle = t_sec * 6.5
+    """Return joint angles and vertical bob for a given action at comfortable 1.0x pace."""
+    cycle = t_sec * 4.5
     pose: dict[str, float] = {
         "bob": 0.0,
         "torso_lean": 8.0 * facing,
@@ -393,7 +393,7 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_r"] = 26.0 * s * facing
         pose["elb_r"] = -22.0 * facing
     elif action == "run":
-        c2 = t_sec * 11.8
+        c2 = t_sec * 8.0
         s = math.sin(c2)
         pose["bob"] = abs(math.cos(c2)) * 16.0 * scale
         pose["torso_lean"] = 24.0 * facing
@@ -406,7 +406,7 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_r"] = 48.0 * s * facing
         pose["elb_r"] = 72.0 * facing
     elif action == "dig":
-        swing = math.sin(t_sec * 5.4)
+        swing = math.sin(t_sec * 3.8)
         pose["bob"] = (1.0 - abs(swing)) * 8.0 * scale
         pose["torso_lean"] = (22.0 + 18.0 * swing) * facing
         pose["hip_l"] = 18.0 * facing
@@ -418,8 +418,8 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_l"] = (62.0 - 54.0 * swing) * facing
         pose["elb_l"] = 34.0 * facing
     elif action == "carry":
-        s = math.sin(t_sec * 4.5)
-        pose["bob"] = abs(math.cos(t_sec * 4.5)) * 7.0 * scale
+        s = math.sin(t_sec * 3.2)
+        pose["bob"] = abs(math.cos(t_sec * 3.2)) * 7.0 * scale
         pose["torso_lean"] = 32.0 * facing
         pose["head_tilt"] = 14.0 * facing
         pose["hip_l"] = 22.0 * s * facing
@@ -431,7 +431,7 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_r"] = 120.0 * facing
         pose["elb_r"] = 45.0 * facing
     elif action == "climb":
-        s = math.sin(t_sec * 5.8)
+        s = math.sin(t_sec * 4.0)
         pose["bob"] = abs(s) * 10.0 * scale
         pose["torso_lean"] = 26.0 * facing
         pose["hip_l"] = (38.0 + 24.0 * s) * facing
@@ -443,7 +443,7 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_r"] = (98.0 - 36.0 * s) * facing
         pose["elb_r"] = 40.0 * facing
     elif action == "sharpen":
-        s = math.sin(t_sec * 7.2)
+        s = math.sin(t_sec * 4.8)
         pose["torso_lean"] = 28.0 * facing
         pose["crouch"] = 22.0 * scale
         pose["hip_l"] = 42.0 * facing
@@ -502,7 +502,7 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["knee_r"] = -6.0 * facing
         pose["sh_l"] = 44.0 * facing
         pose["elb_l"] = 34.0 * facing
-        pose["sh_r"] = (50.0 + math.sin(t_sec * 4.0) * 6.0) * facing
+        pose["sh_r"] = (50.0 + math.sin(t_sec * 2.8) * 6.0) * facing
         pose["elb_r"] = 42.0 * facing
     elif action == "pull_blindfold":
         pull = _ease_in_out(min(1.0, progress * 1.45))
@@ -525,21 +525,21 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["elb_l"] = -24.0 * facing
     elif action in ("celebrate", "stand_tall"):
         lift = 148.0 if action == "celebrate" else 22.0
-        pose["bob"] = abs(math.sin(t_sec * 3.6)) * (10.0 if action == "celebrate" else 2.5) * scale
+        pose["bob"] = abs(math.sin(t_sec * 2.6)) * (10.0 if action == "celebrate" else 2.5) * scale
         pose["torso_lean"] = -4.0 * facing
         pose["head_tilt"] = -8.0 * facing
         pose["hip_l"] = 15.0 * facing
         pose["knee_l"] = -6.0 * facing
         pose["hip_r"] = -15.0 * facing
         pose["knee_r"] = -6.0 * facing
-        pose["sh_l"] = lift + math.sin(t_sec * 4.5) * (8.0 if action == "celebrate" else 2.0)
+        pose["sh_l"] = lift + math.sin(t_sec * 3.2) * (8.0 if action == "celebrate" else 2.0)
         pose["elb_l"] = 18.0
-        pose["sh_r"] = -lift - math.sin(t_sec * 4.5) * (8.0 if action == "celebrate" else 2.0)
+        pose["sh_r"] = -lift - math.sin(t_sec * 3.2) * (8.0 if action == "celebrate" else 2.0)
         pose["elb_r"] = -18.0
     elif action == "fall":
         drop = _ease_in_out(progress)
-        wobble = math.sin(t_sec * 9.0) * 6.0
-        pose["bob"] = abs(math.sin(t_sec * 7.5)) * 5.0 * scale
+        wobble = math.sin(t_sec * 5.8) * 6.0
+        pose["bob"] = abs(math.sin(t_sec * 5.0)) * 5.0 * scale
         pose["crouch"] = (8.0 + 10.0 * drop) * scale
         pose["torso_lean"] = (-4.0 + wobble * 0.5) * facing
         pose["head_tilt"] = -6.0 * facing
@@ -564,7 +564,7 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_r"] = 90.0 * facing
         pose["elb_r"] = 42.0 * facing
     elif action == "pull_up":
-        pull = 0.5 + 0.5 * math.sin(t_sec * 4.2)
+        pull = 0.5 + 0.5 * math.sin(t_sec * 2.8)
         pose["bob"] = (110.0 + 52.0 * pull) * scale
         pose["torso_lean"] = 2.0 * facing
         pose["hip_l"] = 14.0 * facing
@@ -587,8 +587,8 @@ def _compute_pose(action: str, t_sec: float, progress: float, scale: float, faci
         pose["sh_l"] = -18.0 * facing
         pose["elb_l"] = -18.0 * facing
     elif action == "walk_away_sad":
-        s = math.sin(t_sec * 4.2)
-        pose["bob"] = abs(math.cos(t_sec * 4.2)) * 4.0 * scale
+        s = math.sin(t_sec * 3.0)
+        pose["bob"] = abs(math.cos(t_sec * 3.0)) * 4.0 * scale
         pose["torso_lean"] = 18.0 * facing
         pose["head_tilt"] = 36.0 * facing
         pose["hip_l"] = 18.0 * s * facing
@@ -1435,21 +1435,21 @@ def _draw_weather_and_particles(
 
     if weather == "rain":
         for idx in range(48):
-            rx = (idx * 113 + int(t_sec * 240)) % WIDTH
-            ry = (idx * 179 + int(t_sec * 1150)) % HEIGHT
+            rx = (idx * 113 + int(t_sec * 170)) % WIDTH
+            ry = (idx * 179 + int(t_sec * 820)) % HEIGHT
             draw.line([(rx, ry), (rx - 14, ry + 42)], fill=(120, 145, 180), width=2)
     elif weather == "confetti":
         palette = [(255, 210, 88), (96, 220, 148), (110, 195, 255), (255, 105, 120)]
         for idx in range(32):
-            cx = (idx * 157 + int(math.sin(t_sec * 2 + idx) * 35)) % WIDTH
-            cy = (idx * 131 + int(t_sec * 320)) % HEIGHT
+            cx = (idx * 157 + int(math.sin(t_sec * 1.4 + idx) * 35)) % WIDTH
+            cy = (idx * 131 + int(t_sec * 220)) % HEIGHT
             col = palette[idx % len(palette)]
             draw.rectangle([cx, cy, cx + 12, cy + 7], fill=col)
     elif weather == "coins":
         for idx in range(18):
-            cx = (idx * 193 + int(math.sin(t_sec * 2.2 + idx) * 32)) % (WIDTH - 80) + 40
-            cy = (idx * 167 + int(t_sec * 280)) % (HEIGHT - 120)
-            rx = max(6, int(abs(math.cos(t_sec * 3.5 + idx)) * 22))
+            cx = (idx * 193 + int(math.sin(t_sec * 1.5 + idx) * 32)) % (WIDTH - 80) + 40
+            cy = (idx * 167 + int(t_sec * 195)) % (HEIGHT - 120)
+            rx = max(6, int(abs(math.cos(t_sec * 2.4 + idx)) * 22))
             ry = 22
             draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(250, 204, 21), outline=(146, 92, 14), width=3)
             if rx > 10:
@@ -1458,8 +1458,8 @@ def _draw_weather_and_particles(
     if burst_origin is not None:
         bx, by = burst_origin
         for idx in range(10):
-            ang = (idx / 10.0) * math.tau + t_sec * 2.8
-            dist = ((t_sec * 185.0 + idx * 13.0) % 86.0) + 12.0
+            ang = (idx / 10.0) * math.tau + t_sec * 1.9
+            dist = ((t_sec * 125.0 + idx * 13.0) % 86.0) + 12.0
             sx = bx + math.cos(ang) * dist
             sy = by + math.sin(ang) * dist
             draw.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], fill=(255, 240, 160))
@@ -1687,9 +1687,9 @@ def _draw_data_chart(
                     continue
                 mx = x0 + c * (cw + gap_x)
                 col = palette[idx % len(palette)]
-                tilt = math.sin(t_sec * 6.5 + idx * 1.1) * 14.0 if is_falling else 0.0
+                tilt = math.sin(t_sec * 4.2 + idx * 1.1) * 14.0 if is_falling else 0.0
                 cx_m = mx + cw * 0.5
-                cy_m = ry + ch * 0.5 + (math.sin(t_sec * 4.5 + idx) * 6.0 if is_falling else 0.0)
+                cy_m = ry + ch * 0.5 + (math.sin(t_sec * 3.0 + idx) * 6.0 if is_falling else 0.0)
                 if is_falling:
                     _draw_3d_monitor(cx_m, cy_m, cw, ch, col, tilt_deg=tilt)
                 else:
@@ -1706,11 +1706,11 @@ def _draw_data_chart(
                 (745, -18.0, 0.85),
             ]
             for di, (fx_base, tilt_d, ph) in enumerate(drop_lanes):
-                drop_frac = (t_sec * 0.52 + ph) % 1.0
+                drop_frac = (t_sec * 0.36 + ph) % 1.0
                 fy = 525.0 + drop_frac * 560.0
-                fx = fx_base + math.sin(t_sec * 4.2 + di) * 18.0
+                fx = fx_base + math.sin(t_sec * 2.8 + di) * 18.0
                 col = palette[(di + 1) % len(palette)]
-                _draw_3d_monitor(fx, fy, 96, 68, col, tilt_deg=tilt_d + math.sin(t_sec * 5.0 + di) * 10.0)
+                _draw_3d_monitor(fx, fy, 96, 68, col, tilt_deg=tilt_d + math.sin(t_sec * 3.2 + di) * 10.0)
     elif ctype == "grid_2x2":
         bx0, by0, bx1, by1 = 150, 395, 930, 720
         draw.rounded_rectangle([bx0 + 8, by0 + 8, bx1 + 8, by1 + 8], radius=18, fill=(14, 24, 22))
@@ -2869,85 +2869,85 @@ def synthesize_ambient_wav(
 
             if act in ("bed_phone", "sleep", "rest") and not has_vs:
                 # Quiet sleepy night chill with subtle phone notification blip (0 drums)
-                _add_chord_prog(lofi_sleep, bar_dur=2.6, start_s=s0, end_s=s1, intensity=0.54, arp_rate=1.15, add_drums=False)
+                _add_chord_prog(lofi_sleep, bar_dur=3.0, start_s=s0, end_s=s1, intensity=0.52, arp_rate=1.35, add_drums=False)
                 if sdur > 0.7:
-                    _mix_stereo(buf, int((s0 + 0.45) * sample_rate), _phone_chime_sfx(sample_rate), gain=0.50 * sfx_gain, pan=0.22)
+                    _mix_stereo(buf, int((s0 + 0.55) * sample_rate), _phone_chime_sfx(sample_rate), gain=0.48 * sfx_gain, pan=0.22)
             elif act == "fall" or emo == "shocked":
                 # Sudden dramatic shock drop + falling whistle sting + sparse suspense drone
                 _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _sub_kick(sample_rate, 0.36, 150.0, 36.0, 1.7), gain=0.58 * sfx_gain, pan=0.0)
-                _mix_stereo(buf, int((s0 + 0.08) * sample_rate), _fall_whistle_sfx(sample_rate, 0.46), gain=0.52 * sfx_gain, pan=-0.15)
-                _add_chord_prog(minor_ache, bar_dur=2.4, start_s=s0, end_s=s1, intensity=0.68, arp_rate=0.68, add_drums=False)
-                hb = s0 + 0.45
+                _mix_stereo(buf, int((s0 + 0.08) * sample_rate), _fall_whistle_sfx(sample_rate, 0.48), gain=0.50 * sfx_gain, pan=-0.15)
+                _add_chord_prog(minor_ache, bar_dur=2.6, start_s=s0, end_s=s1, intensity=0.68, arp_rate=0.80, add_drums=False)
+                hb = s0 + 0.55
                 while hb < s1 - 0.25:
-                    _mix_stereo(buf, int(hb * sample_rate), _sub_kick(sample_rate, 0.28, 78.0, 34.0, 1.4), gain=0.40 * sfx_gain, pan=0.0)
-                    hb += 0.85
+                    _mix_stereo(buf, int(hb * sample_rate), _sub_kick(sample_rate, 0.28, 78.0, 34.0, 1.4), gain=0.38 * sfx_gain, pan=0.0)
+                    hb += 1.00
             elif act in ("bow", "kneel", "walk_away_sad") or emo in ("sad", "heartbroken"):
                 # Sparse intimate minor piano & warm cello ache (0 workout drums)
-                _add_chord_prog(minor_ache, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.78, arp_rate=0.60, add_drums=False)
+                _add_chord_prog(minor_ache, bar_dur=2.6, start_s=s0, end_s=s1, intensity=0.78, arp_rate=0.75, add_drums=False)
                 if emo == "heartbroken":
-                    hb = s0 + 0.12
+                    hb = s0 + 0.15
                     while hb < s1 - 0.3:
-                        _mix_stereo(buf, int(hb * sample_rate), _sub_kick(sample_rate, 0.28, 82.0, 36.0, 1.4), gain=0.42 * sfx_gain, pan=0.0)
-                        hb += 0.92
+                        _mix_stereo(buf, int(hb * sample_rate), _sub_kick(sample_rate, 0.28, 82.0, 36.0, 1.4), gain=0.40 * sfx_gain, pan=0.0)
+                        hb += 1.02
             elif act == "run":
-                # Energetic athletic running chase + fast workout beat + L/R sneaker footsteps
-                _add_chord_prog(gym_drive, bar_dur=1.4, start_s=s0, end_s=s1, intensity=1.14 * sfx_gain, arp_rate=0.25, add_drums=True)
-                ft = s0 + 0.10
+                # Natural 1.0x athletic running groove + rhythmic L/R sneaker footsteps
+                _add_chord_prog(gym_drive, bar_dur=1.9, start_s=s0, end_s=s1, intensity=1.10 * sfx_gain, arp_rate=0.38, add_drums=True)
+                ft = s0 + 0.14
                 step_side = 0
                 while ft < s1 - 0.10:
                     pan_f = -0.32 if step_side % 2 == 0 else 0.32
                     pitch_f = 0.96 + (step_side % 3) * 0.04
-                    _mix_stereo(buf, int(ft * sample_rate), _footstep_sfx(sample_rate, pitch_shift=pitch_f), gain=0.62 * sfx_gain, pan=pan_f)
-                    ft += 0.26
+                    _mix_stereo(buf, int(ft * sample_rate), _footstep_sfx(sample_rate, pitch_shift=pitch_f), gain=0.60 * sfx_gain, pan=pan_f)
+                    ft += 0.38
                     step_side += 1
             elif act in ("pull_up", "climb") or prop_s == "gym_bar":
                 # Heavy workout gym drive + sub beat
-                _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _cinematic_boom(sample_rate, 1.3), gain=0.50 * sfx_gain, pan=0.0)
-                _add_chord_prog(gym_drive, bar_dur=1.6, start_s=s0, end_s=s1, intensity=1.12 * sfx_gain, arp_rate=0.28, add_drums=True)
+                _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _cinematic_boom(sample_rate, 1.3), gain=0.48 * sfx_gain, pan=0.0)
+                _add_chord_prog(gym_drive, bar_dur=2.0, start_s=s0, end_s=s1, intensity=1.08 * sfx_gain, arp_rate=0.40, add_drums=True)
             elif act in ("dig", "carry") or prop_s in ("rock_wall", "boulder"):
-                # Heavy earthy effort pulse + rhythmic pickaxe / rock hits
-                _add_chord_prog(dark_chase, bar_dur=1.8, start_s=s0, end_s=s1, intensity=0.98 * sfx_gain, arp_rate=0.38, add_drums=(act == "dig"))
+                # Steady earthy effort pulse + rhythmic pickaxe / rock hits
+                _add_chord_prog(dark_chase, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.96 * sfx_gain, arp_rate=0.48, add_drums=(act == "dig"))
                 if act == "dig":
-                    ht = s0 + 0.20
+                    ht = s0 + 0.24
                     while ht < s1 - 0.18:
-                        _mix_stereo(buf, int(ht * sample_rate), _pickaxe_hit_sfx(sample_rate, rng), gain=0.54 * sfx_gain, pan=0.20)
-                        ht += 0.58
+                        _mix_stereo(buf, int(ht * sample_rate), _pickaxe_hit_sfx(sample_rate, rng), gain=0.52 * sfx_gain, pan=0.20)
+                        ht += 0.72
             elif act in ("study", "think", "sharpen") or emo == "focused" or has_vs:
-                # Sharp deep-focus ticking & rising study groove (contrasts cleanly with heavy/sleepy scenes)
+                # Calm deep-focus ticking & rising study groove (contrasts cleanly with heavy/sleepy scenes)
                 focus_prog = dawn_bloom if sc_idx >= len(cues) // 2 else dark_chase
-                _add_chord_prog(focus_prog, bar_dur=1.8, start_s=s0, end_s=s1, intensity=0.86, arp_rate=0.32, add_drums=False)
-                tk = s0 + 0.12
+                _add_chord_prog(focus_prog, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.84, arp_rate=0.48, add_drums=False)
+                tk = s0 + 0.15
                 while tk < s1 - 0.08:
                     pan_tk = -0.35 if tick_idx % 2 == 0 else 0.35
                     tt = np.linspace(0.0, 0.042, max(1, int(0.042 * sample_rate)), endpoint=False, dtype=np.float32)
                     fq = 1650.0 if tick_idx % 2 == 0 else 1310.0
                     tick_w = np.exp(-tt * 95.0) * np.sin(2.0 * np.pi * fq * tt) * 0.42
-                    _mix_stereo(buf, int(tk * sample_rate), tick_w, gain=0.56 * sfx_gain, pan=pan_tk)
-                    tk += 0.42
+                    _mix_stereo(buf, int(tk * sample_rate), tick_w, gain=0.54 * sfx_gain, pan=pan_tk)
+                    tk += 0.58
                     tick_idx += 1
                 if has_vs and sdur > 0.8:
-                    _mix_stereo(buf, int((s0 + 0.35) * sample_rate), _phone_chime_sfx(sample_rate), gain=0.44 * sfx_gain, pan=-0.65)
+                    _mix_stereo(buf, int((s0 + 0.40) * sample_rate), _phone_chime_sfx(sample_rate), gain=0.42 * sfx_gain, pan=-0.65)
             elif act in ("breakthrough", "celebrate", "stand_tall") or emo == "winning":
-                # Bright celebratory fanfare / soaring breakthrough anthem
+                # Warm celebratory fanfare / soaring breakthrough anthem at 1.0x pace
                 win_prog = dawn_bloom if sc_idx == 0 else heroic_rise
-                _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _sub_kick(sample_rate, 0.35, 140.0, 42.0, 1.6), gain=0.52 * sfx_gain, pan=0.0)
-                _add_chord_prog(win_prog, bar_dur=1.7, start_s=s0, end_s=s1, intensity=1.10 * sfx_gain, arp_rate=0.32, add_drums=True)
+                _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _sub_kick(sample_rate, 0.35, 140.0, 42.0, 1.6), gain=0.50 * sfx_gain, pan=0.0)
+                _add_chord_prog(win_prog, bar_dur=2.1, start_s=s0, end_s=s1, intensity=1.08 * sfx_gain, arp_rate=0.45, add_drums=True)
             else:
-                _add_chord_prog(dawn_bloom, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.80, arp_rate=0.50, add_drums=False)
+                _add_chord_prog(dawn_bloom, bar_dur=2.5, start_s=s0, end_s=s1, intensity=0.80, arp_rate=0.60, add_drums=False)
 
             # Action & weather foley accents synced inside the scene window
             if chart_fall:
-                for cf_off, cp in ((0.06, -0.4), (0.52, 0.4), (1.02, -0.25)):
+                for cf_off, cp in ((0.08, -0.4), (0.65, 0.4), (1.25, -0.25)):
                     if cf_off + 0.35 < sdur:
                         _mix_stereo(buf, int((s0 + cf_off) * sample_rate), _fall_whistle_sfx(sample_rate, 0.36), gain=0.44 * sfx_gain, pan=cp)
             if weather_s == "confetti":
-                _mix_stereo(buf, int((s0 + 0.08) * sample_rate), _confetti_pop_sfx(sample_rate, rng), gain=0.52 * sfx_gain, pan=0.0)
+                _mix_stereo(buf, int((s0 + 0.08) * sample_rate), _confetti_pop_sfx(sample_rate, rng), gain=0.50 * sfx_gain, pan=0.0)
             if weather_s == "coins":
-                ct = s0 + 0.16
+                ct = s0 + 0.18
                 ci = 0
                 while ct < s1 - 0.15:
-                    _mix_stereo(buf, int(ct * sample_rate), _coin_clink_sfx(sample_rate, 0.94 + (ci % 4) * 0.05), gain=0.42 * sfx_gain, pan=-0.45 + 0.30 * (ci % 4))
-                    ct += 0.48
+                    _mix_stereo(buf, int(ct * sample_rate), _coin_clink_sfx(sample_rate, 0.94 + (ci % 4) * 0.05), gain=0.40 * sfx_gain, pan=-0.45 + 0.30 * (ci % 4))
+                    ct += 0.62
                     ci += 1
     elif style == "sad_piano":
         _add_chord_prog(minor_ache, bar_dur=2.4, intensity=0.88, arp_rate=0.60, add_drums=False)

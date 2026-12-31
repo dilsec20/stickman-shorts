@@ -522,6 +522,7 @@ def test_story_selection_and_json_roundtrip(tmp_path: Path):
     picked = select_stories(BUILTIN_STORIES, used_ids={BUILTIN_STORIES[0].id}, count=3)
     assert len(picked) == 3
     assert BUILTIN_STORIES[0].id not in [s.id for s in picked]
+    assert loaded[0].voice_rate == "+0%"
 
 
 def test_schedule_slots_and_youtube_metadata():
