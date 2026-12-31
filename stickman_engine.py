@@ -837,10 +837,12 @@ def _draw_stickman(
     shoe_col = _parse_color(out_cfg.get("shoes"), (59, 130, 246) if is_hero else (71, 85, 105))
 
     # Ground contact shadow + ambient occlusion + hero aura
-    shadow_w = 68 * scale if cartoon_style else 58 * scale
+    shadow_w = (36 if (cartoon_style and ground_y < 1200) else (68 if cartoon_style else 58)) * scale
     if cartoon_style:
-        draw.ellipse([base_x - shadow_w * 1.15, ground_y - 10, base_x + shadow_w * 1.15, ground_y + 20], fill=(122, 72, 38))
-        draw.ellipse([base_x - shadow_w * 0.72, ground_y - 6, base_x + shadow_w * 0.72, ground_y + 12], fill=(64, 34, 18))
+        outer_col = (72, 78, 92) if ground_y < 1200 else (122, 72, 38)
+        inner_col = (38, 44, 56) if ground_y < 1200 else (64, 34, 18)
+        draw.ellipse([base_x - shadow_w * 1.15, ground_y - 10, base_x + shadow_w * 1.15, ground_y + 20], fill=outer_col)
+        draw.ellipse([base_x - shadow_w * 0.72, ground_y - 6, base_x + shadow_w * 0.72, ground_y + 12], fill=inner_col)
     else:
         draw.ellipse([base_x - shadow_w, ground_y - 10, base_x + shadow_w, ground_y + 14], fill=(16, 18, 26))
     if is_hero and not cartoon_style:
@@ -1256,13 +1258,13 @@ def _draw_environment_prop(
     elif prop == "goal_steps":
         # Sheer golden goal cliff on the right with gleaming 3D Trophy at peak (y = ground_y - 340)
         peak_y = ground_y - 340.0
-        cliff_x0, cliff_x1 = 760.0, WIDTH - 55.0
+        cliff_x0, cliff_x1 = 755.0, WIDTH - 40.0
         draw.rounded_rectangle([cliff_x0 + 8, peak_y + 8, cliff_x1 + 8, ground_y + 6], radius=12, fill=(44, 52, 68))
         draw.rounded_rectangle([cliff_x0, peak_y, cliff_x1, ground_y], radius=12, fill=(108, 122, 146), outline=(36, 44, 58), width=4)
         draw.rounded_rectangle([cliff_x0 - 6, peak_y - 12, cliff_x1 + 6, peak_y + 18], radius=10, fill=(34, 197, 94), outline=(22, 101, 52), width=3)
 
-        # Glowing 3D Golden Trophy on top right of peak
-        tx, ty = 905.0, peak_y - 12.0
+        # Glowing 3D Golden Trophy sitting cleanly on the right side of peak
+        tx, ty = 936.0, peak_y - 12.0
         pulse_t = 0.8 + 0.2 * math.sin(t_sec * 3.5)
         draw.ellipse([tx - 54 * pulse_t, ty - 92 * pulse_t, tx + 54 * pulse_t, ty + 10], fill=(254, 240, 138))
         draw.polygon([(tx - 32, ty - 76), (tx + 32, ty - 76), (tx + 18, ty - 34), (tx - 18, ty - 34)], fill=(250, 204, 21), outline=(146, 92, 14), width=3)
@@ -1349,7 +1351,7 @@ def _draw_translucent_lighting(
         for rad, alpha in ((310, 24), (195, 46), (110, 76)):
             odraw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=(col[0], col[1], col[2], alpha))
     elif prop == "goal_steps":
-        tx, ty = 905, ground_y - 385
+        tx, ty = 936, ground_y - 385
         for rad, alpha in ((220, 24), (130, 44)):
             odraw.ellipse([tx - rad, ty - rad, tx + rad, ty + rad], fill=(254, 240, 138, alpha))
     else:
@@ -2228,11 +2230,11 @@ def render_scene_frame(
                 hero_action = "walk"
                 # Smoothly walk & climb steps 1 -> 4 right as each step rises into place
                 if progress < 0.14:
-                    char_x = _lerp(185.0, 225.0, progress / 0.14)
+                    char_x = _lerp(215.0, 235.0, progress / 0.14)
                     hero_ground_y = ground_y
                 elif progress < 0.30:
                     f = _ease_in_out((progress - 0.14) / 0.16)
-                    char_x = _lerp(225.0, 305.0, f)
+                    char_x = _lerp(235.0, 305.0, f)
                     hero_ground_y = _lerp(ground_y, ground_y - 55.0, f)
                 elif progress < 0.50:
                     f = _ease_in_out((progress - 0.30) / 0.20)
@@ -2255,20 +2257,25 @@ def render_scene_frame(
                 elif progress < 0.42:
                     hero_action = "walk"
                     f = _ease_in_out((progress - 0.22) / 0.20)
-                    char_x = _lerp(708.0, 795.0, f)
+                    char_x = _lerp(708.0, 804.0, f)
                     hero_ground_y = _lerp(ground_y - 283.0, ground_y - 340.0, f)
                 else:
                     hero_action = scene.action
-                    char_x = 795.0 + math.sin(scene_t * 2.0) * 14.0
+                    char_x = 804.0 + math.sin(scene_t * 2.0) * 8.0
                     hero_ground_y = ground_y - 340.0
             else:
-                # Approach sheer wall, then stumble/look up when cliff is unreachable without steps
-                if progress < 0.40:
+                # Approach sheer wall, attempt high jump, stumble & step cleanly back to x=215
+                if progress < 0.36:
                     hero_action = "walk"
-                    char_x = _lerp(280.0, 585.0, _ease_in_out(progress / 0.40))
+                    char_x = _lerp(245.0, 575.0, _ease_in_out(progress / 0.36))
+                elif progress < 0.62:
+                    jf = (progress - 0.36) / 0.26
+                    hero_action = "celebrate"
+                    char_x = 575.0
+                    hero_ground_y = ground_y - math.sin(jf * math.pi) * 75.0
                 else:
                     hero_action = scene.action
-                    char_x = _lerp(585.0, 495.0, _ease_in_out((progress - 0.40) / 0.60))
+                    char_x = _lerp(575.0, 215.0, _ease_in_out((progress - 0.62) / 0.38))
         elif scene.action in ("walk", "run", "walk_away_sad"):
             char_x = _lerp(240.0, 740.0, progress)
         elif scene.action == "climb":
