@@ -295,6 +295,11 @@ def test_cartoon_3d_extra_characters_charts_and_fallback(tmp_path: Path, monkeyp
     f_mid = render_scene_frame(build_background_cache("studio_teal"), vs_anim, hook="TEST", scene_t=1.4, scene_duration=3.5, story_style="cartoon_3d")
     assert f_early.tobytes() != f_mid.tobytes()
 
+    # goal_steps progressive staircase prop across attempt -> climb -> summit
+    for gs_act in ("fall", "climb", "celebrate"):
+        sc_gs = SceneSpec(action=gs_act, prop="goal_steps", theme="sunny_sky", style="cartoon_3d", backdrop="sunny_meadow", duration=6.0)
+        assert render_scene_frame(build_background_cache("sunny_sky"), sc_gs, hook="STEP BY STEP", scene_t=3.0, scene_duration=6.0, story_style="cartoon_3d").size == (WIDTH, HEIGHT)
+
     # Defensive fallback: malformed colors / chart / extra_characters must not crash frame rendering
     bad_sc = SceneSpec(
         theme="studio_teal",

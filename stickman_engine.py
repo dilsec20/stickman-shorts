@@ -1253,6 +1253,50 @@ def _draw_environment_prop(
         else:
             pulse_r = 12 + 4 * math.sin(t_sec * 6.0)
             draw.ellipse([cx - pulse_r, cy - pulse_r, cx + pulse_r, cy + pulse_r], fill=(120, 255, 208))
+    elif prop == "goal_steps":
+        # Sheer golden goal cliff on the right with gleaming 3D Trophy at peak (y = ground_y - 340)
+        peak_y = ground_y - 340.0
+        cliff_x0, cliff_x1 = 760.0, WIDTH - 55.0
+        draw.rounded_rectangle([cliff_x0 + 8, peak_y + 8, cliff_x1 + 8, ground_y + 6], radius=12, fill=(44, 52, 68))
+        draw.rounded_rectangle([cliff_x0, peak_y, cliff_x1, ground_y], radius=12, fill=(108, 122, 146), outline=(36, 44, 58), width=4)
+        draw.rounded_rectangle([cliff_x0 - 6, peak_y - 12, cliff_x1 + 6, peak_y + 18], radius=10, fill=(34, 197, 94), outline=(22, 101, 52), width=3)
+
+        # Glowing 3D Golden Trophy on top right of peak
+        tx, ty = 905.0, peak_y - 12.0
+        pulse_t = 0.8 + 0.2 * math.sin(t_sec * 3.5)
+        draw.ellipse([tx - 54 * pulse_t, ty - 92 * pulse_t, tx + 54 * pulse_t, ty + 10], fill=(254, 240, 138))
+        draw.polygon([(tx - 32, ty - 76), (tx + 32, ty - 76), (tx + 18, ty - 34), (tx - 18, ty - 34)], fill=(250, 204, 21), outline=(146, 92, 14), width=3)
+        draw.arc([tx - 44, ty - 72, tx - 14, ty - 42], start=90, end=270, fill=(234, 179, 8), width=5)
+        draw.arc([tx + 14, ty - 72, tx + 44, ty - 42], start=270, end=90, fill=(234, 179, 8), width=5)
+        draw.rectangle([tx - 7, ty - 34, tx + 7, ty - 14], fill=(234, 179, 8))
+        draw.rounded_rectangle([tx - 24, ty - 14, tx + 24, ty], radius=5, fill=(161, 98, 7), outline=(92, 54, 12), width=2)
+
+        # Smoothly rising 3D colorful step blocks bridging ground to peak
+        step_cols = [(245, 158, 11), (56, 189, 248), (168, 85, 247), (16, 185, 129), (249, 115, 22)]
+        step_xs = [(250.0, 352.0), (352.0, 454.0), (454.0, 556.0), (556.0, 658.0), (658.0, 760.0)]
+        step_tops = [ground_y - 55.0, ground_y - 112.0, ground_y - 169.0, ground_y - 226.0, ground_y - 283.0]
+        if action in ("climb", "walk", "study"):
+            step_starts = (0.00, 0.20, 0.40, 0.60, 2.0)  # First 4 steps rise cleanly in sequence
+        elif action in ("celebrate", "stand_tall", "breakthrough"):
+            step_starts = (-1.0, -1.0, -1.0, -1.0, 0.02)  # Steps 1-4 already built; Step 5 locks in
+        else:
+            step_starts = (2.0, 2.0, 2.0, 2.0, 2.0)  # Empty sheer wall when trying one big jump
+
+        for si in range(5):
+            st_t = step_starts[si]
+            if progress < st_t:
+                continue
+            amt = 1.0 if st_t < 0 else _ease_in_out(_clamp((progress - st_t) / 0.14, 0.0, 1.0))
+            if amt <= 0.02:
+                continue
+            sx0, sx1 = step_xs[si]
+            sy_top = _lerp(ground_y, step_tops[si], amt)
+            col = step_cols[si]
+            sh_col = _shade_color(col, 0.65)
+            hi_col = _shade_color(col, 1.25)
+            draw.rounded_rectangle([sx0 + 6, sy_top + 6, sx1 + 6, ground_y], radius=8, fill=sh_col)
+            draw.rounded_rectangle([sx0, sy_top, sx1, ground_y], radius=8, fill=col, outline=(32, 36, 48), width=3)
+            draw.line([(sx0 + 8, sy_top + 6), (sx1 - 8, sy_top + 6)], fill=hi_col, width=4)
 
 
 def _draw_translucent_lighting(
@@ -1264,7 +1308,7 @@ def _draw_translucent_lighting(
     action: str = "walk",
 ) -> Image.Image:
     """Composite translucent polygonal lamp cones and volumetric beams in RGBA before RGB conversion."""
-    if prop not in ("streetlamp_rain", "desk_books", "summit", "sunbeam", "rooftop_sunrise", "light_bulb", "radium_lab", "silicon_chip"):
+    if prop not in ("streetlamp_rain", "desk_books", "summit", "sunbeam", "rooftop_sunrise", "light_bulb", "radium_lab", "silicon_chip", "goal_steps"):
         return frame
 
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
@@ -1299,6 +1343,10 @@ def _draw_translucent_lighting(
         col = (255, 68, 82) if is_crisis else (56, 245, 178)
         for rad, alpha in ((310, 24), (195, 46), (110, 76)):
             odraw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=(col[0], col[1], col[2], alpha))
+    elif prop == "goal_steps":
+        tx, ty = 905, ground_y - 385
+        for rad, alpha in ((220, 24), (130, 44)):
+            odraw.ellipse([tx - rad, ty - rad, tx + rad, ty + rad], fill=(254, 240, 138, alpha))
     else:
         odraw.polygon([(440, 40), (640, 40), (850, ground_y), (230, ground_y)], fill=(glow[0], glow[1], glow[2], 42))
 
@@ -2168,11 +2216,59 @@ def render_scene_frame(
                     blindfolded=is_blindfold,
                 )
 
-        if scene.action in ("walk", "run", "walk_away_sad"):
+        hero_ground_y = ground_y
+        hero_action = scene.action
+        if scene.prop == "goal_steps":
+            if scene.action in ("climb", "walk", "study"):
+                hero_action = "walk"
+                # Smoothly walk & climb steps 1 -> 4 right as each step rises into place
+                if progress < 0.14:
+                    char_x = _lerp(185.0, 225.0, progress / 0.14)
+                    hero_ground_y = ground_y
+                elif progress < 0.30:
+                    f = _ease_in_out((progress - 0.14) / 0.16)
+                    char_x = _lerp(225.0, 305.0, f)
+                    hero_ground_y = _lerp(ground_y, ground_y - 55.0, f)
+                elif progress < 0.50:
+                    f = _ease_in_out((progress - 0.30) / 0.20)
+                    char_x = _lerp(305.0, 405.0, f)
+                    hero_ground_y = _lerp(ground_y - 55.0, ground_y - 112.0, f)
+                elif progress < 0.70:
+                    f = _ease_in_out((progress - 0.50) / 0.20)
+                    char_x = _lerp(405.0, 505.0, f)
+                    hero_ground_y = _lerp(ground_y - 112.0, ground_y - 169.0, f)
+                else:
+                    f = _ease_in_out((progress - 0.70) / 0.30)
+                    char_x = _lerp(505.0, 608.0, f)
+                    hero_ground_y = _lerp(ground_y - 169.0, ground_y - 226.0, f)
+            elif scene.action in ("celebrate", "stand_tall", "breakthrough"):
+                if progress < 0.22:
+                    hero_action = "walk"
+                    f = _ease_in_out(progress / 0.22)
+                    char_x = _lerp(608.0, 708.0, f)
+                    hero_ground_y = _lerp(ground_y - 226.0, ground_y - 283.0, f)
+                elif progress < 0.42:
+                    hero_action = "walk"
+                    f = _ease_in_out((progress - 0.22) / 0.20)
+                    char_x = _lerp(708.0, 795.0, f)
+                    hero_ground_y = _lerp(ground_y - 283.0, ground_y - 340.0, f)
+                else:
+                    hero_action = scene.action
+                    char_x = 795.0 + math.sin(scene_t * 2.0) * 14.0
+                    hero_ground_y = ground_y - 340.0
+            else:
+                # Approach sheer wall, then stumble/look up when cliff is unreachable without steps
+                if progress < 0.40:
+                    hero_action = "walk"
+                    char_x = _lerp(280.0, 585.0, _ease_in_out(progress / 0.40))
+                else:
+                    hero_action = scene.action
+                    char_x = _lerp(585.0, 495.0, _ease_in_out((progress - 0.40) / 0.60))
+        elif scene.action in ("walk", "run", "walk_away_sad"):
             char_x = _lerp(240.0, 740.0, progress)
         elif scene.action == "climb":
             char_x = _lerp(360.0, 620.0, progress)
-            ground_y = _lerp(1230.0, 1080.0, progress)
+            hero_ground_y = _lerp(1230.0, 1080.0, progress)
         elif scene.action == "fall":
             char_x = _lerp(565.0, 485.0, _ease_in_out(progress))
         elif scene.action == "celebrate":
@@ -2240,8 +2336,8 @@ def render_scene_frame(
         hx, hy, head_x, head_y = _draw_stickman(
             draw=draw,
             base_x=char_x,
-            ground_y=ground_y,
-            action=scene.action,
+            ground_y=hero_ground_y,
+            action=hero_action,
             t_sec=scene_t,
             progress=progress,
             scale=hero_scale,
@@ -2932,9 +3028,16 @@ def synthesize_ambient_wav(
                     ft += 0.38
                     step_side += 1
             elif act in ("pull_up", "climb") or prop_s == "gym_bar":
-                # Heavy workout gym drive + sub beat
-                _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _cinematic_boom(sample_rate, 1.3), gain=0.48 * sfx_gain, pan=0.0)
-                _add_chord_prog(gym_drive, bar_dur=2.0, start_s=s0, end_s=s1, intensity=1.08 * sfx_gain, arp_rate=0.40, add_drums=True)
+                # Steady build / workout climb + rising step-lock chimes for goal_steps
+                if prop_s == "goal_steps":
+                    _add_chord_prog(dawn_bloom, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.92 * sfx_gain, arp_rate=0.52, add_drums=False)
+                    for step_frac, note_f in zip((0.02, 0.22, 0.42, 0.62), (523.25, 587.33, 659.25, 783.99)):
+                        t_st = s0 + sdur * step_frac
+                        if t_st < s1 - 0.1:
+                            _mix_stereo(buf, int(t_st * sample_rate), _felt_piano_note(note_f, 1.4, sample_rate, 0.85), gain=0.45 * sfx_gain, pan=0.15)
+                else:
+                    _mix_stereo(buf, int((s0 + 0.02) * sample_rate), _cinematic_boom(sample_rate, 1.3), gain=0.48 * sfx_gain, pan=0.0)
+                    _add_chord_prog(gym_drive, bar_dur=2.0, start_s=s0, end_s=s1, intensity=1.08 * sfx_gain, arp_rate=0.40, add_drums=True)
             elif act in ("dig", "carry") or prop_s in ("rock_wall", "boulder"):
                 # Steady earthy effort pulse + rhythmic pickaxe / rock hits
                 _add_chord_prog(dark_chase, bar_dur=2.2, start_s=s0, end_s=s1, intensity=0.96 * sfx_gain, arp_rate=0.48, add_drums=(act == "dig"))
